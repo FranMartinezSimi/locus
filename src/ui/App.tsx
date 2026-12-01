@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { evaluateBoard } from '../core/dag';
 import {
   isTauriDesktop,
@@ -9,17 +9,31 @@ import { useBoardStore } from '../state/boardStore';
 import { Canvas } from './components/Canvas';
 import { InkBar } from './components/InkBar';
 import { Inspector } from './components/Inspector';
+import { SettingsModal } from './components/SettingsModal';
 import { TopBar } from './components/TopBar';
 
 const SQLITE_AUTOSAVE_DEBOUNCE_MS = 400;
 
 export function App() {
   const theme = useBoardStore((s) => s.doc.theme);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   // Sync theme attribute on document root for scrollbars & global tokens
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
+
+  // Global Cmd+, / Ctrl+, shortcut to toggle Settings modal anywhere in Locus
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === ',') {
+        e.preventDefault();
+        setSettingsOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   // Hydrate board on mount (SQLite on Tauri desktop, IndexedDB in browser)
   useEffect(() => {
@@ -108,12 +122,16 @@ export function App() {
 
   return (
     <div className="pv-app" data-theme={theme}>
-      <TopBar />
+      <TopBar
+        settingsOpen={settingsOpen}
+        onOpenSettings={() => setSettingsOpen(true)}
+      />
       <main className="pv-workspace">
         <Inspector />
         <Canvas />
         <InkBar />
       </main>
+      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );
 }

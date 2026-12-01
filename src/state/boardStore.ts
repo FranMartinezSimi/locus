@@ -3,6 +3,7 @@
 
 import { create } from 'zustand';
 import type {
+  AppSettings,
   BoardDocument,
   BoardEdge,
   BoardNode,
@@ -11,6 +12,8 @@ import type {
   InkMode,
   InkStroke,
   InkWidth,
+  PlotNodeData,
+  PlotType,
   ShapeKind,
   ThemeId,
   ToolMode,
@@ -53,6 +56,7 @@ export interface BoardStoreState {
   readonly selectedStrokeId: string | null;
   readonly selectedEdgeId: string | null;
   readonly saveStatus: SaveStatus;
+  readonly settings: AppSettings;
 
   // Unified Undo / Redo history
   readonly past: readonly BoardDocument[];
@@ -76,10 +80,17 @@ export interface BoardStoreState {
   selectEdge: (id: string | null) => void;
   setSaveStatus: (status: SaveStatus) => void;
   saveNow: () => Promise<void>;
+  updateSettings: (patch: Partial<AppSettings>) => void;
 
   // Node & Edge CRUD
   addNode: (kind: NodeKind, x: number, y: number) => BoardNode;
   addShapeNode: (shapeKind: ShapeKind, x: number, y: number) => BoardNode;
+  createPlotFromDataset: (
+    datasetId: string,
+    plotType: PlotType,
+    xColumn?: string,
+    yColumn?: string,
+  ) => BoardNode | null;
   createDatasetFromText: (
     rawText: string,
     format: 'csv' | 'tsv' | 'json',
@@ -279,6 +290,48 @@ function createInitialDocument(): BoardDocument {
   return DEMO_BOARDS[0].create();
 }
 
+const DEFAULT_SETTINGS: AppSettings = {
+  gridStyle: 'grid',
+  decimals: 3,
+  confidenceLevel: 95,
+  defaultStdMode: 'sample',
+  autoShapeDefault: true,
+};
+
+function loadPersistedSettings(): AppSettings {
+  try {
+    if (typeof localStorage === 'undefined') return DEFAULT_SETTINGS;
+    const raw = localStorage.getItem('locus-settings-v1');
+    if (!raw) return DEFAULT_SETTINGS;
+    const parsed = JSON.parse(raw) as Partial<AppSettings>;
+    return {
+      gridStyle:
+        parsed.gridStyle === 'grid' || parsed.gridStyle === 'dots' || parsed.gridStyle === 'none'
+          ? parsed.gridStyle
+          : DEFAULT_SETTINGS.gridStyle,
+      decimals:
+        parsed.decimals === 2 || parsed.decimals === 3 || parsed.decimals === 4 || parsed.decimals === 6
+          ? parsed.decimals
+          : DEFAULT_SETTINGS.decimals,
+      confidenceLevel:
+        parsed.confidenceLevel === 90 || parsed.confidenceLevel === 95 || parsed.confidenceLevel === 99
+          ? parsed.confidenceLevel
+          : DEFAULT_SETTINGS.confidenceLevel,
+      defaultStdMode:
+        parsed.defaultStdMode === 'sample' || parsed.defaultStdMode === 'population'
+          ? parsed.defaultStdMode
+          : DEFAULT_SETTINGS.defaultStdMode,
+      autoShapeDefault:
+        typeof parsed.autoShapeDefault === 'boolean'
+          ? parsed.autoShapeDefault
+          : DEFAULT_SETTINGS.autoShapeDefault,
+    };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+const initialSettings = loadPersistedSettings();
 const initialDoc = createInitialDocument();
 const initialEvaluation = evaluateBoard(initialDoc.nodes, initialDoc.edges);
 
@@ -301,6 +354,7 @@ export const useBoardStore = create<BoardStoreState>((set, get) => {
     selectedStrokeId: null,
     selectedEdgeId: null,
     saveStatus: 'saved',
+    settings: initialSettings,
 
     past: [],
     future: [],
@@ -506,6 +560,10 @@ export const useBoardStore = create<BoardStoreState>((set, get) => {
         rect: { title: 'Rectángulo', label: 'Proceso', width: 184, height: 84 },
         ellipse: { title: 'Círculo', label: 'Inicio / Fin', width: 156, height: 96 },
         diamond: { title: 'Rombo', label: '¿Condición?', width: 168, height: 112 },
+        pill: { title: 'Cápsula', label: 'Etapa', width: 180, height: 64 },
+        cylinder: { title: 'Base de datos', label: 'Almacén / SQLite', width: 168, height: 108 },
+        text: { title: 'Texto libre', label: 'Escribe una idea aquí…', width: 220, height: 48 },
+        zone: { title: 'Zona de trabajo', label: 'Hipótesis / Sección', width: 520, height: 380 },
       };
       const cfg = meta[shapeKind];
       const newNode: BoardNode = {
@@ -539,6 +597,79 @@ export const useBoardStore = create<BoardStoreState>((set, get) => {
         };
       });
       return newNode;
+    },
+
+    updateSettings: (patch) => {
+      set((state) => {
+        const nextSettings: AppSettings = { ...state.settings, ...patch };
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem('locus-settings-v1', JSON.stringify(nextSettings));
+          }
+        } catch {
+          // Ignore storage quota errors
+        }
+        return {
+          settings: nextSettings,
+          ...(patch.autoShapeDefault !== undefined
+            ? { inkMode: patch.autoShapeDefault ? 'autoshape' : 'smooth' }
+            : {}),
+        };
+      });
+    },
+
+    createPlotFromDataset: (datasetId, plotType, xColumn, yColumn) => {
+      const state = get();
+      const source = state.doc.nodes.find((n) => n.id === datasetId);
+      if (!source) return null;
+      const newPlot: PlotNodeData = {
+        id: nextId('plot'),
+        type: 'plot',
+        title:
+          plotType === 'scatter' && xColumn && yColumn
+            ? `${yColumn} vs ${xColumn}`
+            : plotType === 'distribution' && yColumn
+              ? `Distribución de ${yColumn}`
+              : plotType === 'bar' && xColumn && yColumn
+                ? `${yColumn} por ${xColumn}`
+                : 'Gráfico sugerido',
+        x: Math.round(source.x + source.width + 64),
+        y: Math.round(source.y),
+        width: 400,
+        height: 300,
+        plotType,
+        xColumn,
+        yColumn,
+        domain: [0, 60],
+        showConfidenceBand: true,
+        showDerivative: false,
+      };
+      const newEdge: BoardEdge = {
+        id: nextId('edge'),
+        source: datasetId,
+        target: newPlot.id,
+      };
+      pendingDragSnapshot = null;
+      set((s) => {
+        const nextDoc: BoardDocument = {
+          ...s.doc,
+          nodes: [...s.doc.nodes, newPlot],
+          edges: [...s.doc.edges, newEdge],
+        };
+        const evaluation = evaluateBoard(nextDoc.nodes, nextDoc.edges);
+        queueSave(nextDoc);
+        return {
+          doc: nextDoc,
+          evaluation,
+          past: pushPast(s.past, s.doc),
+          future: [],
+          selectedNodeId: newPlot.id,
+          selectedStrokeId: null,
+          selectedEdgeId: null,
+          saveStatus: 'saving',
+        };
+      });
+      return newPlot;
     },
 
     createDatasetFromText: (rawText, format, title, x, y) => {

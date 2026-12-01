@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Pizarra Viva",
+  "productName": "Locus",
   "version": "0.1.0",
-  "identifier": "dev.anariak.pizarra-viva",
+  "identifier": "dev.anariak.locus",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
     "macOSPrivateApi": false,
     "windows": [
       {
-        "title": "Pizarra Viva",
+        "title": "Locus",
         "width": 1440,
         "height": 900,
         "minWidth": 960,

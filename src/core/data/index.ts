@@ -9,3 +9,5 @@ export {
   sliceRows,
 } from './table';
 export { applyTransform } from './transform';
+export { summarizeTable } from './summary';
+export type { DatasetSummary, SuggestedChart } from './summary';

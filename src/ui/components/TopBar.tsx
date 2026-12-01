@@ -3,23 +3,28 @@ import {
   ArrowUpRight,
   ChevronDown,
   Circle,
+  Database,
   Diamond,
   Download,
   FilePlus2,
   FileText,
   Filter,
+  Frame,
   HelpCircle,
   Layers,
   MousePointer2,
   PanelLeft,
   PenTool,
   Plus,
+  RectangleHorizontal,
   Redo2,
+  Settings,
   Shapes,
   Sigma,
   Square,
   Table2,
   TrendingUp,
+  Type,
   Undo2,
   Upload,
 } from 'lucide-react';
@@ -61,6 +66,10 @@ const SHAPE_OPTIONS: readonly {
   { kind: 'rect', label: 'Rectángulo', subtitle: 'Bloque / proceso conectable', icon: Square },
   { kind: 'ellipse', label: 'Círculo', subtitle: 'Estado / inicio / fin conectable', icon: Circle },
   { kind: 'diamond', label: 'Rombo', subtitle: 'Decisión / condición conectable', icon: Diamond },
+  { kind: 'pill', label: 'Cápsula', subtitle: 'Etapa o terminal redondeada', icon: RectangleHorizontal },
+  { kind: 'cylinder', label: 'Base de datos', subtitle: 'Almacén de datos o SQLite', icon: Database },
+  { kind: 'text', label: 'Texto libre', subtitle: 'Etiqueta o anotación directa', icon: Type },
+  { kind: 'zone', label: 'Zona / Marco', subtitle: 'Agrupa ideas o experimentos detrás', icon: Frame },
 ];
 
 const THEME_OPTIONS: readonly {
@@ -82,7 +91,13 @@ const KEYBOARD_SHORTCUTS: readonly { readonly label: string; readonly keys: stri
   { label: 'Guardar pizarra', keys: '⌘S' },
   { label: 'Ajustar todo', keys: '⇧1' },
   { label: 'Deshacer / Rehacer', keys: '⌘Z / ⇧⌘Z' },
+  { label: 'Configuración', keys: '⌘,' },
 ];
+
+export interface TopBarProps {
+  readonly settingsOpen?: boolean;
+  readonly onOpenSettings?: () => void;
+}
 
 function sanitizeFilename(title: string): string {
   const cleaned = title
@@ -94,7 +109,7 @@ function sanitizeFilename(title: string): string {
   return `${cleaned.length > 0 ? cleaned : 'pizarra'}.pizarra.json`;
 }
 
-export function TopBar() {
+export function TopBar({ settingsOpen = false, onOpenSettings }: TopBarProps) {
   const title = useBoardStore((s) => s.doc.title);
   const theme = useBoardStore((s) => s.doc.theme);
   const activeTool = useBoardStore((s) => s.activeTool);
@@ -302,8 +317,10 @@ export function TopBar() {
                       const sidebarW = inspectorOpen ? 240 : 0;
                       const vw = Math.max(400, window.innerWidth - sidebarW);
                       const vh = Math.max(300, window.innerHeight - 46);
-                      const worldX = (vw / 2 - camera.x) / camera.zoom - 90;
-                      const worldY = (vh / 2 - camera.y) / camera.zoom - 46;
+                      const offsetX = opt.kind === 'zone' ? 260 : 90;
+                      const offsetY = opt.kind === 'zone' ? 190 : 46;
+                      const worldX = (vw / 2 - camera.x) / camera.zoom - offsetX;
+                      const worldY = (vh / 2 - camera.y) / camera.zoom - offsetY;
                       addShapeNode(opt.kind, Math.round(worldX), Math.round(worldY));
                       setActiveTool('select');
                       setOpenMenu(null);
@@ -505,6 +522,19 @@ export function TopBar() {
             </div>
           )}
         </div>
+
+        <button
+          type="button"
+          className={`pv-icon-btn is-square${settingsOpen ? ' is-active' : ''}`}
+          onClick={() => {
+            setOpenMenu(null);
+            onOpenSettings?.();
+          }}
+          title="Configuración (⌘,)"
+          aria-label="Configuración"
+        >
+          <Settings size={14} />
+        </button>
 
         <span className="pv-divider-v" aria-hidden="true" />
 

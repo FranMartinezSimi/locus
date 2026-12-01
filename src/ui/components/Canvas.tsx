@@ -3,10 +3,12 @@ import {
   Circle,
   FileText,
   Filter,
+  Frame,
   Sigma,
   Square,
   Table2,
   TrendingUp,
+  Type,
 } from 'lucide-react';
 import type {
   AutoShapeGeometry,
@@ -24,6 +26,7 @@ import { NodeRenderer } from './nodes';
 
 const MINOR_GRID_PX = 32;
 const MAJOR_GRID_PX = 160;
+const DOT_GRID_PX = 24;
 const DEFAULT_NODE_HEIGHT = 200;
 
 interface PanSession {
@@ -87,6 +90,8 @@ const CONTEXT_SHAPE_ITEMS: readonly {
 }[] = [
   { kind: 'rect', label: 'Rectángulo', icon: Square },
   { kind: 'ellipse', label: 'Círculo', icon: Circle },
+  { kind: 'text', label: 'Texto libre', icon: Type },
+  { kind: 'zone', label: 'Zona / Marco', icon: Frame },
 ];
 
 function normalizePointerType(raw: string): 'mouse' | 'pen' | 'touch' {
@@ -366,6 +371,7 @@ export function Canvas() {
   const selectedNodeId = useBoardStore((s) => s.selectedNodeId);
   const selectedStrokeId = useBoardStore((s) => s.selectedStrokeId);
   const selectedEdgeId = useBoardStore((s) => s.selectedEdgeId);
+  const gridStyleSetting = useBoardStore((s) => s.settings.gridStyle);
 
   const setCamera = useBoardStore((s) => s.setCamera);
   const fitToView = useBoardStore((s) => s.fitToView);
@@ -851,7 +857,7 @@ export function Canvas() {
     (clientX: number, clientY: number) => {
       const worldPt = screenToWorld(clientX, clientY);
       const clampedX = Math.max(8, Math.min(window.innerWidth - 200, clientX));
-      const clampedY = Math.max(54, Math.min(window.innerHeight - 280, clientY));
+      const clampedY = Math.max(54, Math.min(window.innerHeight - 336, clientY));
       setContextMenu({
         clientX: clampedX,
         clientY: clampedY,
@@ -1101,18 +1107,34 @@ export function Canvas() {
     }
   };
 
-  // Engineering grid CSS background scaled & translated with camera
+  // Canvas surface pattern scaled & translated with camera (grid | dots | none)
   const minorSize = MINOR_GRID_PX * camera.zoom;
   const majorSize = MAJOR_GRID_PX * camera.zoom;
+  const dotSize = DOT_GRID_PX * camera.zoom;
+  const dotRadius = Math.max(0.85, Math.min(1.6, 1.15 * camera.zoom));
+
+  const backgroundStyle: React.CSSProperties =
+    gridStyleSetting === 'none'
+      ? {}
+      : gridStyleSetting === 'dots'
+        ? {
+            backgroundImage: `radial-gradient(circle, var(--grid-major) ${dotRadius.toFixed(2)}px, transparent ${(dotRadius + 0.45).toFixed(2)}px)`,
+            backgroundSize: `${dotSize}px ${dotSize}px`,
+            backgroundPosition: `${camera.x}px ${camera.y}px`,
+          }
+        : {
+            backgroundImage: [
+              'linear-gradient(to right, var(--grid-minor) 1px, transparent 1px)',
+              'linear-gradient(to bottom, var(--grid-minor) 1px, transparent 1px)',
+              'linear-gradient(to right, var(--grid-major) 1px, transparent 1px)',
+              'linear-gradient(to bottom, var(--grid-major) 1px, transparent 1px)',
+            ].join(', '),
+            backgroundSize: `${minorSize}px ${minorSize}px, ${minorSize}px ${minorSize}px, ${majorSize}px ${majorSize}px, ${majorSize}px ${majorSize}px`,
+            backgroundPosition: `${camera.x}px ${camera.y}px`,
+          };
+
   const gridStyle: React.CSSProperties = {
-    backgroundImage: [
-      'linear-gradient(to right, var(--grid-minor) 1px, transparent 1px)',
-      'linear-gradient(to bottom, var(--grid-minor) 1px, transparent 1px)',
-      'linear-gradient(to right, var(--grid-major) 1px, transparent 1px)',
-      'linear-gradient(to bottom, var(--grid-major) 1px, transparent 1px)',
-    ].join(', '),
-    backgroundSize: `${minorSize}px ${minorSize}px, ${minorSize}px ${minorSize}px, ${majorSize}px ${majorSize}px, ${majorSize}px ${majorSize}px`,
-    backgroundPosition: `${camera.x}px ${camera.y}px`,
+    ...backgroundStyle,
     cursor: isPanning
       ? 'grabbing'
       : spacePressed
@@ -1123,6 +1145,15 @@ export function Canvas() {
             ? 'crosshair'
             : 'default',
   };
+
+  const zoneNodes = useMemo(
+    () => nodes.filter((n) => n.type === 'shape' && n.shapeKind === 'zone'),
+    [nodes],
+  );
+  const foregroundNodes = useMemo(
+    () => nodes.filter((n) => !(n.type === 'shape' && n.shapeKind === 'zone')),
+    [nodes],
+  );
 
   const draftPreviewPath = useMemo(() => {
     if (!draftPoints || draftPoints.length < 2) {
@@ -1171,7 +1202,20 @@ export function Canvas() {
           transform: `translate3d(${camera.x}px, ${camera.y}px, 0) scale(${camera.zoom})`,
         }}
       >
-        {/* Layer 1: SVG DAG Cables (under nodes) */}
+        {/* Layer 0: Background Zones / Frames (always behind cables and cards) */}
+        <div style={{ pointerEvents: inkInteractive || spacePressed ? 'none' : 'auto' }}>
+          {zoneNodes.map((node) => (
+            <NodeRenderer
+              key={node.id}
+              node={node}
+              selected={selectedNodeId === node.id}
+              onStartConnect={handleStartConnect}
+              onEndConnect={handleEndConnect}
+            />
+          ))}
+        </div>
+
+        {/* Layer 1: SVG DAG Cables (under foreground nodes) */}
         <svg className="pv-svg-layer" aria-label="Conexiones entre nodos">
           {renderedEdges.map(({ edge, path, selected }) => (
             <g
@@ -1190,9 +1234,9 @@ export function Canvas() {
           ))}
         </svg>
 
-        {/* Layer 2: Interactive Nodes */}
+        {/* Layer 2: Interactive Foreground Nodes */}
         <div style={{ pointerEvents: inkInteractive || spacePressed ? 'none' : 'auto' }}>
-          {nodes.map((node) => (
+          {foregroundNodes.map((node) => (
             <NodeRenderer
               key={node.id}
               node={node}

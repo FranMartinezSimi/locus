@@ -255,13 +255,30 @@ export interface NoteNodeData extends BaseNode {
   readonly color?: NoteColor;
 }
 
-export type ShapeKind = 'rect' | 'ellipse' | 'diamond';
+export type ShapeKind =
+  | 'rect'
+  | 'ellipse'
+  | 'diamond'
+  | 'pill'
+  | 'cylinder'
+  | 'text'
+  | 'zone';
 
 export interface ShapeNodeData extends BaseNode {
   readonly type: 'shape';
   readonly shapeKind: ShapeKind;
   readonly label: string;
   readonly accent?: string;
+}
+
+export type GridStyle = 'grid' | 'dots' | 'none';
+
+export interface AppSettings {
+  readonly gridStyle: GridStyle;
+  readonly decimals: 2 | 3 | 4 | 6;
+  readonly confidenceLevel: 90 | 95 | 99;
+  readonly defaultStdMode: 'sample' | 'population';
+  readonly autoShapeDefault: boolean;
 }
 
 export type BoardNode =

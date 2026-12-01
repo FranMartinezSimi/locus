@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Database, Pencil, Upload } from 'lucide-react';
+import { Database, Pencil, Sparkles, TrendingUp, Upload } from 'lucide-react';
 import type { DataColumn, DatasetNodeData, SamplingConfig } from '../../../domain/types';
-import { computeColumnStats, getColumnByName, getNumericColumns } from '../../../core/data';
+import { computeColumnStats, getColumnByName, getNumericColumns, summarizeTable } from '../../../core/data';
 import { useBoardStore } from '../../../state/boardStore';
 import { NodeShell } from './NodeShell';
 
@@ -74,11 +74,13 @@ export function DatasetNode({
   onEndConnect,
 }: DatasetNodeProps): React.JSX.Element {
   const updateNode = useBoardStore((s) => s.updateNode);
+  const createPlotFromDataset = useBoardStore((s) => s.createPlotFromDataset);
   const evalResult = useBoardStore((s) => s.evaluation.results[node.id]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const rawTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const [editingRaw, setEditingRaw] = useState(false);
+  const [showSummary, setShowSummary] = useState(false);
   const [rawDraft, setRawDraft] = useState(node.rawText);
 
   useEffect(() => {
@@ -113,6 +115,8 @@ export function DatasetNode({
   const totalRows = fullTable?.rowCount ?? table?.rowCount ?? 0;
   const shownRows = table?.rowCount ?? 0;
   const colCount = table?.columns.length ?? 0;
+
+  const summary = useMemo(() => (table ? summarizeTable(table) : null), [table]);
 
   const badgeText =
     shownRows !== totalRows
@@ -337,6 +341,28 @@ export function DatasetNode({
         <div style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
           <button
             type="button"
+            title="Diagnóstico rápido en español simple"
+            onClick={() => setShowSummary((prev) => !prev)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 3,
+              fontSize: 10.5,
+              padding: '2px 7px',
+              borderRadius: 999,
+              border: showSummary ? '1px solid var(--accent)' : '1px solid var(--border-subtle)',
+              background: showSummary ? 'var(--bg-pill-accent)' : 'var(--bg-card)',
+              color: showSummary ? 'var(--accent)' : 'var(--text-secondary)',
+              cursor: 'pointer',
+              fontFamily: 'var(--font-sans)',
+            }}
+          >
+            <Sparkles size={11} />
+            Resumen
+          </button>
+
+          <button
+            type="button"
             title="Pegar o editar CSV, TSV o JSON directamente"
             onClick={() => {
               if (!editingRaw) {
@@ -393,6 +419,66 @@ export function DatasetNode({
           </button>
         </div>
       </div>
+
+      {/* Plain-Spanish Automatic Summary Panel */}
+      {showSummary && summary && (
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          style={{
+            padding: '9px 11px',
+            borderBottom: '1px solid var(--border-subtle)',
+            background: 'var(--bg-pill-accent)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+            fontSize: 11.5,
+            lineHeight: 1.45,
+            color: 'var(--text-primary)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+            <span style={{ fontWeight: 600, fontSize: 11, color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <Sparkles size={11} />
+              Lectura rápida de tus datos
+            </span>
+          </div>
+          <ul style={{ margin: 0, paddingLeft: 16, display: 'flex', flexDirection: 'column', gap: 3 }}>
+            {summary.bullets.map((bullet, idx) => (
+              <li key={idx} style={{ color: 'var(--text-primary)' }}>
+                {bullet}
+              </li>
+            ))}
+          </ul>
+          {summary.suggestedChart && (
+            <button
+              type="button"
+              onClick={() => {
+                const sc = summary.suggestedChart;
+                if (sc) {
+                  createPlotFromDataset(node.id, sc.plotType, sc.xColumn, sc.yColumn);
+                }
+              }}
+              style={{
+                alignSelf: 'flex-start',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                fontSize: 11,
+                fontWeight: 500,
+                padding: '4px 9px',
+                borderRadius: 7,
+                border: '1px solid var(--accent)',
+                background: 'var(--bg-card)',
+                color: 'var(--accent)',
+                cursor: 'pointer',
+              }}
+            >
+              <TrendingUp size={12} />
+              {summary.suggestedChart.label}
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Inline Raw CSV/TSV/JSON Editor */}
       {editingRaw && (
