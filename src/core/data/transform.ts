@@ -265,10 +265,10 @@ function applyGroupBy(
   const gCol = getColumn(table, groupColumn);
   const vCol = getColumn(table, valueColumn);
   if (gCol === undefined) {
-    throw new Error(`Group column not found: ${groupColumn}`);
+    throw new Error(`Columna de agrupación no encontrada: "${groupColumn}"`);
   }
   if (vCol === undefined) {
-    throw new Error(`Value column not found: ${valueColumn}`);
+    throw new Error(`Columna de valor no encontrada: "${valueColumn}"`);
   }
 
   const groups = new Map<string | number | null, number[]>();

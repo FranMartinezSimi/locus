@@ -18,6 +18,20 @@ export function getColumn(table: ColumnTable, name: string): DataColumn | undefi
 }
 
 /**
+ * Looks up a column by exact name (alias for getColumn).
+ */
+export function getColumnByName(table: ColumnTable, name: string): DataColumn | undefined {
+  return getColumn(table, name);
+}
+
+/**
+ * Returns all numeric columns in the table.
+ */
+export function getNumericColumns(table: ColumnTable): NumericColumn[] {
+  return table.columns.filter((col): col is NumericColumn => col.type === 'number');
+}
+
+/**
  * Computes descriptive statistics for a column.
  * Uses Welford's online algorithm for numerically stable mean and variance.
  * For StringColumn or empty NumericColumn, numeric metrics are NaN.

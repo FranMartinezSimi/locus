@@ -161,8 +161,8 @@ describe('stats.ts', () => {
       expect(reg.xMean).toBeCloseTo(3.5, 12);
       expect(reg.sxx).toBeCloseTo(17.5, 12);
       expect(reg.tCritical).toBeCloseTo(studentTCrit(4, 0.05), 6);
-      expect(reg.slope).toBeCloseTo(2.014285714, 6);
-      expect(reg.intercept).toBeCloseTo(0, 1);
+      expect(reg.slope).toBeCloseTo(2.02, 12);
+      expect(reg.intercept).toBeCloseTo(-0.02, 12);
       expect(reg.r2).toBeGreaterThan(0.998);
       expect(reg.sErr).toBeGreaterThan(0);
 
@@ -430,5 +430,35 @@ describe('evaluator.ts', () => {
     expect((bundle.values['c_mean'] as ScalarValue).value).toBeCloseTo(60, 12);
     expect((bundle.values['t1'] as ScalarValue).value).toBeCloseTo(19, 12);
     expect((bundle.values['t2'] as ScalarValue).value).toBeCloseTo(10, 12);
+  });
+
+  it('supports nested arithmetic with stats/integrals, standalone calls, and clean prime LaTeX', () => {
+    const bundle = evaluateMathLines(
+      [
+        'v = [10, 20, 30, 40, 50]',
+        'cv = std(v) / mean(v)',
+        'f(x) = x^2',
+        'df(x) = f\'(x)',
+        'doubleArea = 2 * integral(f, 0, 1)',
+        'integral(f, 0, 1)',
+        '2 + 3',
+      ],
+      emptyCtx,
+    );
+
+    expect(bundle.hasError).toBe(false);
+    expect((bundle.values['cv'] as ScalarValue).value).toBeCloseTo(Math.sqrt(250) / 30, 10);
+    expect((bundle.values['doubleArea'] as ScalarValue).value).toBeCloseTo(2 / 3, 10);
+
+    const dfLine = bundle.lines.find((l) => l.name === 'df');
+    expect(dfLine?.latex).toContain("f'");
+    expect(dfLine?.latex).not.toContain('__deriv');
+
+    const standaloneIntegral = bundle.values['integral_f'] as IntegralValue;
+    expect(standaloneIntegral.kind).toBe('integral');
+    expect(standaloneIntegral.area).toBeCloseTo(1 / 3, 10);
+
+    const lastLine = bundle.lines[bundle.lines.length - 1];
+    expect((lastLine.value as ScalarValue).value).toBe(5);
   });
 });

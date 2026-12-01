@@ -4,6 +4,8 @@ import {
   applyTransform,
   computeColumnStats,
   getColumn,
+  getColumnByName,
+  getNumericColumns,
   mulberry32,
   parseTabularText,
   sampleIndices,
@@ -135,36 +137,45 @@ describe('parseTabularText', () => {
     expect(score.nullCount).toBe(1);
   });
 
-  it('handles empty or corrupt inputs without throwing', () => {
-    expect(parseTabularText('', 'csv', 'empty')).toEqual({
-      name: 'empty',
-      rowCount: 0,
-      columns: [],
-    });
-    expect(parseTabularText('   \n\r\n  ', 'tsv', 'blank')).toEqual({
-      name: 'blank',
-      rowCount: 0,
-      columns: [],
-    });
-    expect(parseTabularText('{not valid json', 'json', 'corrupt-json')).toEqual({
-      name: 'corrupt-json',
-      rowCount: 0,
-      columns: [],
-    });
-    expect(parseTabularText('{"not":"an array"}', 'json', 'obj-json')).toEqual({
-      name: 'obj-json',
-      rowCount: 0,
-      columns: [],
-    });
+  it('throws clear Spanish errors on empty or invalid JSON inputs and parses ragged CSV', () => {
+    expect(() => parseTabularText('', 'csv', 'empty')).toThrow(/vacío/i);
+    expect(() => parseTabularText('   \n\r\n  ', 'tsv', 'blank')).toThrow(/vacío/i);
+    expect(() => parseTabularText('{not valid json', 'json', 'corrupt-json')).toThrow(/JSON/i);
+    expect(() => parseTabularText('{"not":"an array"}', 'json', 'obj-json')).toThrow(/arreglo/i);
+    expect(() => parseTabularText('[]', 'json', 'empty-json')).toThrow(/vacío/i);
 
-    // Corrupt CSV with ragged columns and unclosed quote
+    // Ragged CSV with unclosed quote still parses without crashing
     const ragged = 'a,b\n1\n2,3,4\n"unclosed,5';
     const parsed = parseTabularText(ragged, 'csv', 'ragged');
     expect(parsed.rowCount).toBe(3);
     expect(parsed.columns).toHaveLength(2);
   });
 
-  it('infers string when mixed numeric and text values exist', () => {
+  it('handles embedded newlines inside RFC-4180 quoted CSV fields', () => {
+    const csv = 'name,bio,score\n"Ana","Línea 1\nLínea 2",95\n"Luis","Simple",88';
+    const table = parseTabularText(csv, 'csv', 'profiles');
+    expect(table.rowCount).toBe(2);
+    const bio = getColumnByName(table, 'bio') as StringColumn;
+    expect(bio.values).toEqual(['Línea 1\nLínea 2', 'Simple']);
+  });
+
+  it('auto-detects numeric column when >= 80% of non-empty values are finite numbers', () => {
+    const csv = 'mostly_num,mixed_str\n10,100\n20,200\n30,ABC\n40,300\nerr,XYZ';
+    const table = parseTabularText(csv, 'csv', 'threshold');
+
+    // 4/5 = 80% numeric -> NumericColumn with 'err' as NaN
+    const mostlyNum = getColumnByName(table, 'mostly_num') as NumericColumn;
+    expect(mostlyNum.type).toBe('number');
+    expect(mostlyNum.values).toBeInstanceOf(Float64Array);
+    expect(mostlyNum.nullCount).toBe(1);
+    expect(Number.isNaN(mostlyNum.values[4])).toBe(true);
+
+    // 3/5 = 60% numeric -> StringColumn
+    const mixedStr = getColumnByName(table, 'mixed_str') as StringColumn;
+    expect(mixedStr.type).toBe('string');
+  });
+
+  it('infers string when mixed numeric and text values exist (< 80%)', () => {
     const csv = 'code\n100\n200\nABC';
     const table = parseTabularText(csv, 'csv', 'codes');
     const col = getColumn(table, 'code');
@@ -234,6 +245,15 @@ describe('table operations and statistics', () => {
     // Original untouched
     expect(table.rowCount).toBe(20);
   });
+
+  it('getColumnByName and getNumericColumns return expected columns', () => {
+    const table = parseTabularText('label,a,b\nx,1,2\ny,3,4', 'csv', 'mix');
+    expect(getColumnByName(table, 'a')?.type).toBe('number');
+    expect(getColumnByName(table, 'missing')).toBeUndefined();
+
+    const numerics = getNumericColumns(table);
+    expect(numerics.map((c) => c.name)).toEqual(['a', 'b']);
+  });
 });
 
 describe('applyTransform', () => {
@@ -268,7 +288,7 @@ describe('applyTransform', () => {
     expect(s1.sourceRowIndices).toEqual(s2.sourceRowIndices);
   });
 
-  it('addColumn evaluates expression per row and appends NumericColumn immutably', () => {
+  it('addColumn evaluates expression per row, appends or replaces NumericColumn immutably', () => {
     const table = parseTabularText(sampleCsv, 'csv', 'raw');
     const derived = applyTransform(table, {
       kind: 'addColumn',
@@ -281,6 +301,15 @@ describe('applyTransform', () => {
     const ratio = getColumn(derived, 'ratio') as NumericColumn;
     expect(ratio.type).toBe('number');
     expect(Array.from(ratio.values)).toEqual([5, 5, 5, 5, 100]);
+
+    const replaced = applyTransform(derived, {
+      kind: 'addColumn',
+      columnName: 'ratio',
+      expression: 'y * 2',
+    });
+    expect(replaced.columns).toHaveLength(4);
+    expect(Array.from((getColumn(replaced, 'ratio') as NumericColumn).values)).toEqual([4, 8, 12, 16, 20]);
+    expect(Array.from((getColumn(derived, 'ratio') as NumericColumn).values)).toEqual([5, 5, 5, 5, 100]);
   });
 
   it('groupBy aggregates with mean, sum, count, median, min, max', () => {

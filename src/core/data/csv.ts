@@ -139,6 +139,8 @@ function parseDelimitedRows(text: string, delimiterCode: number): string[][] {
   return rows;
 }
 
+const NUMERIC_THRESHOLD = 0.8;
+
 function buildColumnFromStrings(
   colName: string,
   rows: readonly (readonly string[])[],
@@ -146,8 +148,8 @@ function buildColumnFromStrings(
   startRow: number,
 ): DataColumn {
   const rowCount = rows.length - startRow;
-  let hasValidValue = false;
-  let allNumeric = true;
+  let nonEmptyCount = 0;
+  let numericCount = 0;
 
   for (let r = 0; r < rowCount; r++) {
     const raw = rows[startRow + r][colIdx] ?? '';
@@ -155,15 +157,13 @@ function buildColumnFromStrings(
     if (isMissingString(trimmed)) {
       continue;
     }
-    hasValidValue = true;
-    const num = Number(trimmed);
-    if (!Number.isFinite(num)) {
-      allNumeric = false;
-      break;
+    nonEmptyCount++;
+    if (Number.isFinite(Number(trimmed))) {
+      numericCount++;
     }
   }
 
-  if (hasValidValue && allNumeric) {
+  if (nonEmptyCount > 0 && numericCount / nonEmptyCount >= NUMERIC_THRESHOLD) {
     const values = new Float64Array(rowCount);
     let nullCount = 0;
     for (let r = 0; r < rowCount; r++) {
@@ -173,7 +173,13 @@ function buildColumnFromStrings(
         values[r] = Number.NaN;
         nullCount++;
       } else {
-        values[r] = Number(trimmed);
+        const num = Number(trimmed);
+        if (Number.isFinite(num)) {
+          values[r] = num;
+        } else {
+          values[r] = Number.NaN;
+          nullCount++;
+        }
       }
     }
     const col: NumericColumn = {
@@ -214,12 +220,17 @@ function parseJsonTable(rawText: string, name: string): ColumnTable {
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawText);
-  } catch {
-    return { name, rowCount: 0, columns: [] };
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    throw new Error(`JSON inválido: ${detail}`);
   }
 
-  if (!Array.isArray(parsed) || parsed.length === 0) {
-    return { name, rowCount: 0, columns: [] };
+  if (!Array.isArray(parsed)) {
+    throw new Error('El JSON debe ser un arreglo de objetos.');
+  }
+
+  if (parsed.length === 0) {
+    throw new Error('El arreglo JSON está vacío.');
   }
 
   const records: Record<string, unknown>[] = [];
@@ -234,14 +245,14 @@ function parseJsonTable(rawText: string, name: string): ColumnTable {
   }
 
   if (records.length === 0 || keySet.size === 0) {
-    return { name, rowCount: 0, columns: [] };
+    throw new Error('El JSON no contiene objetos válidos con columnas.');
   }
 
   const keys = Array.from(keySet);
   const rowCount = records.length;
   const columns: DataColumn[] = keys.map((key) => {
-    let hasValidValue = false;
-    let allNumeric = true;
+    let nonEmptyCount = 0;
+    let numericCount = 0;
 
     for (let r = 0; r < rowCount; r++) {
       const val = records[r][key];
@@ -250,7 +261,8 @@ function parseJsonTable(rawText: string, name: string): ColumnTable {
       }
       if (typeof val === 'number') {
         if (Number.isFinite(val)) {
-          hasValidValue = true;
+          nonEmptyCount++;
+          numericCount++;
         }
         continue;
       }
@@ -259,19 +271,16 @@ function parseJsonTable(rawText: string, name: string): ColumnTable {
         if (isMissingString(trimmed)) {
           continue;
         }
-        hasValidValue = true;
-        if (!Number.isFinite(Number(trimmed))) {
-          allNumeric = false;
-          break;
+        nonEmptyCount++;
+        if (Number.isFinite(Number(trimmed))) {
+          numericCount++;
         }
         continue;
       }
-      hasValidValue = true;
-      allNumeric = false;
-      break;
+      nonEmptyCount++;
     }
 
-    if (hasValidValue && allNumeric) {
+    if (nonEmptyCount > 0 && numericCount / nonEmptyCount >= NUMERIC_THRESHOLD) {
       const values = new Float64Array(rowCount);
       let nullCount = 0;
       for (let r = 0; r < rowCount; r++) {
@@ -292,7 +301,13 @@ function parseJsonTable(rawText: string, name: string): ColumnTable {
             values[r] = Number.NaN;
             nullCount++;
           } else {
-            values[r] = Number(trimmed);
+            const num = Number(trimmed);
+            if (Number.isFinite(num)) {
+              values[r] = num;
+            } else {
+              values[r] = Number.NaN;
+              nullCount++;
+            }
           }
         }
       }
@@ -327,7 +342,7 @@ function parseJsonTable(rawText: string, name: string): ColumnTable {
 
 /**
  * Parses CSV, TSV, or JSON text into an immutable ColumnTable.
- * Never throws on empty or malformed input; returns an empty ColumnTable instead.
+ * Throws a clear Spanish error on completely empty or invalid JSON input.
  */
 export function parseTabularText(
   rawText: string,
@@ -336,7 +351,7 @@ export function parseTabularText(
 ): ColumnTable {
   const cleaned = rawText.charCodeAt(0) === 0xfeff ? rawText.slice(1) : rawText;
   if (cleaned.trim().length === 0) {
-    return { name, rowCount: 0, columns: [] };
+    throw new Error('Los datos de entrada están vacíos.');
   }
 
   if (format === 'json') {
@@ -346,7 +361,7 @@ export function parseTabularText(
   const delimiterCode = format === 'tsv' ? CHAR_TAB : CHAR_COMMA;
   const rows = parseDelimitedRows(cleaned, delimiterCode);
   if (rows.length === 0) {
-    return { name, rowCount: 0, columns: [] };
+    throw new Error('Los datos de entrada están vacíos.');
   }
 
   const headers = normalizeHeaders(rows[0]);
