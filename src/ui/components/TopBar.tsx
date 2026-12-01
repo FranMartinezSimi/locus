@@ -24,6 +24,7 @@ import {
   Upload,
 } from 'lucide-react';
 import type { ShapeKind, ThemeId, ToolMode } from '../../domain/types';
+import { FORMULA_CATALOG, type FormulaCategory } from '../../core/math';
 import { DEMO_BOARDS } from '../../core/persistence';
 import { isTauriDesktop } from '../../core/persistence/desktopSqlite';
 import { useBoardStore, type NodeKind } from '../../state/boardStore';
@@ -117,7 +118,13 @@ export function TopBar() {
   const importDocument = useBoardStore((s) => s.importDocument);
   const exportDocument = useBoardStore((s) => s.exportDocument);
 
-  const [openMenu, setOpenMenu] = useState<'node' | 'shapes' | 'demos' | 'shortcuts' | null>(null);
+  const selectedNodeId = useBoardStore((s) => s.selectedNodeId);
+  const nodes = useBoardStore((s) => s.doc.nodes);
+  const updateNode = useBoardStore((s) => s.updateNode);
+
+  const [openMenu, setOpenMenu] = useState<'node' | 'shapes' | 'demos' | 'shortcuts' | 'glossary' | null>(null);
+  const [glossaryQuery, setGlossaryQuery] = useState('');
+  const [copiedFormula, setCopiedFormula] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const menuHostRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -480,6 +487,148 @@ export function TopBar() {
         >
           <Download size={14} />
         </button>
+
+        <div className="pv-popover-anchor">
+          <button
+            type="button"
+            className={`pv-icon-btn${openMenu === 'glossary' ? ' is-active' : ''}`}
+            onClick={() => setOpenMenu((m) => (m === 'glossary' ? null : 'glossary'))}
+            title="Glosario de fórmulas soportadas"
+            aria-label="Glosario de fórmulas"
+            aria-expanded={openMenu === 'glossary'}
+            style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontWeight: 600, padding: '0 7px' }}
+          >
+            fx
+          </button>
+
+          {openMenu === 'glossary' && (() => {
+            const q = glossaryQuery.trim().toLowerCase();
+            const filtered = FORMULA_CATALOG.filter(
+              (f) =>
+                !q ||
+                f.name.toLowerCase().includes(q) ||
+                f.signature.toLowerCase().includes(q) ||
+                f.description.toLowerCase().includes(q) ||
+                f.category.toLowerCase().includes(q) ||
+                (f.aliases?.some((a) => a.toLowerCase().includes(q)) ?? false),
+            );
+            const categories: FormulaCategory[] = ['Estadística', 'Cálculo', 'Distribuciones', 'Matemática', 'Constantes'];
+            const activeMathNode = nodes.find((n) => n.id === selectedNodeId && n.type === 'math');
+
+            const handlePickFormula = (example: string, name: string) => {
+              if (activeMathNode && activeMathNode.type === 'math') {
+                updateNode(activeMathNode.id, (n) => {
+                  if (n.type !== 'math') return n;
+                  const trimmed = n.expressions.trimEnd();
+                  return { ...n, expressions: trimmed ? `${trimmed}\n${example}` : example };
+                });
+                setCopiedFormula(`Insertado en ${activeMathNode.title}`);
+              } else {
+                void navigator.clipboard?.writeText(example).catch(() => {});
+                setCopiedFormula(`Copiado: ${name}`);
+              }
+              setTimeout(() => setCopiedFormula(null), 1600);
+            };
+
+            return (
+              <div
+                className="pv-popover align-right"
+                role="dialog"
+                aria-label="Glosario de fórmulas"
+                style={{ width: 340, maxHeight: 440, display: 'flex', flexDirection: 'column', gap: 6, padding: 10 }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-primary)' }}>
+                    Glosario de Fórmulas
+                  </span>
+                  <span style={{ fontSize: 10, color: 'var(--accent)', fontFamily: 'var(--font-mono)' }}>
+                    {copiedFormula ?? (activeMathNode ? 'Clic inserta en Cálculo' : 'Clic copia ejemplo')}
+                  </span>
+                </div>
+
+                <input
+                  type="text"
+                  value={glossaryQuery}
+                  onChange={(e) => setGlossaryQuery(e.target.value)}
+                  placeholder="Buscar: mean, ols, integral, normal, sin…"
+                  style={{
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    fontSize: 11.5,
+                    fontFamily: 'var(--font-mono)',
+                    padding: '5px 8px',
+                    borderRadius: 7,
+                    border: '1px solid var(--border-strong)',
+                    background: 'var(--bg-subtle)',
+                    color: 'var(--text-primary)',
+                  }}
+                />
+
+                <div style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, paddingRight: 2 }}>
+                  {categories.map((cat) => {
+                    const items = filtered.filter((f) => f.category === cat);
+                    if (items.length === 0) return null;
+                    return (
+                      <div key={cat} style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                        <div style={{ fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)' }}>
+                          {cat}
+                        </div>
+                        {items.map((f) => (
+                          <button
+                            key={f.name}
+                            type="button"
+                            onClick={() => handlePickFormula(f.example, f.name)}
+                            style={{
+                              textAlign: 'left',
+                              padding: '5px 7px',
+                              borderRadius: 7,
+                              border: '1px solid var(--border-subtle)',
+                              background: 'var(--bg-card)',
+                              cursor: 'pointer',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 2,
+                            }}
+                          >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5, fontWeight: 600, color: 'var(--accent)' }}>
+                                {f.signature}
+                              </span>
+                              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--text-muted)' }}>
+                                {f.example}
+                              </span>
+                            </div>
+                            <span style={{ fontSize: 10.5, color: 'var(--text-secondary)', lineHeight: 1.35 }}>
+                              {f.description}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    );
+                  })}
+                  {filtered.length === 0 && (
+                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)', padding: '8px 2px' }}>
+                      No hay fórmulas que coincidan con "{glossaryQuery}".
+                    </div>
+                  )}
+                </div>
+
+                <div
+                  style={{
+                    borderTop: '1px solid var(--border-subtle)',
+                    paddingTop: 6,
+                    fontSize: 10,
+                    color: 'var(--text-muted)',
+                    lineHeight: 1.4,
+                  }}
+                >
+                  <strong>Soportado:</strong> estadística (n-1 / n), OLS + IC 95% exacto, derivadas f&apos;(x), Simpson, Normal y mathjs (matrices/trig).{' '}
+                  <strong>Fuera de alcance v1:</strong> álgebra simbólica (CAS), SQL y modelos ML.
+                </div>
+              </div>
+            );
+          })()}
+        </div>
 
         <div className="pv-popover-anchor">
           <button

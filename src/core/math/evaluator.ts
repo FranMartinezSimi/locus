@@ -14,6 +14,7 @@ import type {
   VectorValue,
 } from '../../domain/types';
 import { numericalDerivative, simpsonIntegral } from './calculus';
+import { suggestFormulaHint } from './catalog';
 import {
   corr,
   filterFinite,
@@ -799,7 +800,15 @@ export function evaluateMathLines(
         value: computed,
       });
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : String(err);
+      const rawMessage = err instanceof Error ? err.message : String(err);
+      const undefMatch = /Undefined (?:function|symbol)\s+([a-zA-Z_][a-zA-Z0-9_]*)/i.exec(rawMessage);
+      let message = rawMessage;
+      if (undefMatch) {
+        const hint = suggestFormulaHint(undefMatch[1]);
+        message = hint
+          ? `Función o símbolo desconocido "${undefMatch[1]}". ¿Quisiste decir "${hint}"?`
+          : `Función o símbolo desconocido "${undefMatch[1]}". Abre el glosario (fx) para ver las fórmulas disponibles.`;
+      }
       hasError = true;
       if (firstError === undefined) {
         firstError = message;

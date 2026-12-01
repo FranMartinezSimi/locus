@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import katex from 'katex';
-import { Database, Link2, Sigma, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { Check, Database, Link2, Sigma, SlidersHorizontal, Sparkles } from 'lucide-react';
 import type { ComputedValue, MathLineResult, MathNodeData, MathSliderConfig } from '../../../domain/types';
+import { buildAutocompleteSuggestions, type AutocompleteItem } from '../../../core/math';
 import { useBoardStore } from '../../../state/boardStore';
 import { NodeShell } from './NodeShell';
 
@@ -171,6 +172,51 @@ export function MathNode({
   }, [allNodes, edges, node.id]);
 
   const [pickedCol, setPickedCol] = useState<string>('');
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const [acQuery, setAcQuery] = useState<{ prefix: string; start: number; end: number } | null>(null);
+  const [acIndex, setAcIndex] = useState(0);
+
+  const localVarNames = useMemo(() => {
+    const names: string[] = [];
+    for (const line of node.expressions.split(/\r?\n/)) {
+      const m = /^\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*(?:\([^)]*\))?\s*=/.exec(line);
+      if (m) names.push(m[1]);
+    }
+    return names;
+  }, [node.expressions]);
+
+  const acItems = useMemo<AutocompleteItem[]>(() => {
+    if (!acQuery || acQuery.prefix.length === 0) return [];
+    return buildAutocompleteSuggestions(acQuery.prefix, upstreamCols, localVarNames);
+  }, [acQuery, upstreamCols, localVarNames]);
+
+  const updateAutocompleteFromCaret = (value: string, caret: number): void => {
+    const before = value.slice(0, caret);
+    const match = /([a-zA-Z_][a-zA-Z0-9_.]*)$/.exec(before);
+    if (!match || match[1].length === 0) {
+      setAcQuery(null);
+      return;
+    }
+    setAcQuery({ prefix: match[1], start: caret - match[1].length, end: caret });
+    setAcIndex(0);
+  };
+
+  const applyAutocomplete = (item: AutocompleteItem): void => {
+    if (!acQuery) return;
+    const before = node.expressions.slice(0, acQuery.start);
+    const after = node.expressions.slice(acQuery.end);
+    const next = `${before}${item.insertText}${after}`;
+    const nextCaret = acQuery.start + item.insertText.length + item.caretOffset;
+    updateNode(node.id, (n) => (n.type === 'math' ? { ...n, expressions: next } : n));
+    setAcQuery(null);
+    requestAnimationFrame(() => {
+      const el = textareaRef.current;
+      if (el) {
+        el.focus();
+        el.setSelectionRange(nextCaret, nextCaret);
+      }
+    });
+  };
   const activeCol = useMemo(() => {
     if (upstreamCols.length === 0) return '';
     if (pickedCol && upstreamCols.some((c) => c.refExpr === pickedCol)) return pickedCol;
@@ -454,22 +500,54 @@ export function MathNode({
         </div>
       )}
 
-      {/* Expression Editor */}
+      {/* Expression Editor + Live Autocomplete */}
       <div
         onPointerDown={(e) => e.stopPropagation()}
         style={{
+          position: 'relative',
           padding: '8px 10px',
           borderBottom: '1px solid var(--border-subtle)',
         }}
       >
         <textarea
+          ref={textareaRef}
           value={node.expressions}
           rows={Math.min(10, lineCount)}
           spellCheck={false}
           placeholder={'a = 1.5\nf(x) = a*x^2 + 1\narea = integral(f, 0, 4)'}
           onChange={(e) => {
             const next = e.target.value;
+            const caret = e.target.selectionStart ?? next.length;
             updateNode(node.id, (n) => (n.type === 'math' ? { ...n, expressions: next } : n));
+            updateAutocompleteFromCaret(next, caret);
+          }}
+          onKeyDown={(e) => {
+            if (acItems.length > 0) {
+              if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                setAcIndex((i) => (i + 1) % acItems.length);
+                return;
+              }
+              if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                setAcIndex((i) => (i - 1 + acItems.length) % acItems.length);
+                return;
+              }
+              if (e.key === 'Tab' || e.key === 'Enter') {
+                e.preventDefault();
+                const chosen = acItems[acIndex] ?? acItems[0];
+                if (chosen) applyAutocomplete(chosen);
+                return;
+              }
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                setAcQuery(null);
+                return;
+              }
+            }
+          }}
+          onBlur={() => {
+            setTimeout(() => setAcQuery(null), 120);
           }}
           style={{
             width: '100%',
@@ -487,6 +565,95 @@ export function MathNode({
             userSelect: 'text',
           }}
         />
+
+        {acItems.length > 0 && (
+          <div
+            role="listbox"
+            aria-label="Autocompletado de fórmulas"
+            style={{
+              position: 'absolute',
+              left: 10,
+              right: 10,
+              top: 'calc(100% - 4px)',
+              zIndex: 40,
+              background: 'var(--bg-card)',
+              border: '1px solid var(--border-strong)',
+              borderRadius: 9,
+              boxShadow: '0 8px 24px rgba(0,0,0,0.14)',
+              padding: 4,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 2,
+              maxHeight: 210,
+              overflowY: 'auto',
+            }}
+          >
+            {acItems.map((item, idx) => {
+              const active = idx === acIndex;
+              return (
+                <button
+                  key={`${item.kind}-${item.label}`}
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    applyAutocomplete(item);
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    width: '100%',
+                    textAlign: 'left',
+                    padding: '5px 7px',
+                    borderRadius: 6,
+                    border: 'none',
+                    background: active ? 'var(--bg-pill-accent)' : 'transparent',
+                    color: 'var(--text-primary)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div
+                      style={{
+                        fontFamily: 'var(--font-mono)',
+                        fontSize: 11.5,
+                        fontWeight: 600,
+                        color: active ? 'var(--accent)' : 'var(--text-primary)',
+                      }}
+                    >
+                      {item.label}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: 10,
+                        color: 'var(--text-muted)',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                    >
+                      {item.detail}
+                    </div>
+                  </div>
+                  <span
+                    style={{
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: 9.5,
+                      padding: '1px 5px',
+                      borderRadius: 999,
+                      background: 'var(--bg-pill)',
+                      color: 'var(--text-secondary)',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {item.badge}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Interactive Sliders for Scalar Assignments */}
@@ -671,14 +838,21 @@ export function MathNode({
                     {line.error}
                   </span>
                 ) : (
-                  <span
-                    style={{
-                      fontSize: 12,
-                      color: 'var(--text-primary)',
-                      lineHeight: 1.35,
-                    }}
-                    dangerouslySetInnerHTML={{ __html: renderKatexHtml(latexStr) }}
-                  />
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
+                    <Check
+                      size={11}
+                      aria-label="Fórmula válida"
+                      style={{ color: 'var(--success)', flexShrink: 0, opacity: 0.85 }}
+                    />
+                    <span
+                      style={{
+                        fontSize: 12,
+                        color: 'var(--text-primary)',
+                        lineHeight: 1.35,
+                      }}
+                      dangerouslySetInnerHTML={{ __html: renderKatexHtml(latexStr) }}
+                    />
+                  </span>
                 )}
 
                 {!hasLineError && (n !== undefined || (nulls !== undefined && nulls > 0)) && (
