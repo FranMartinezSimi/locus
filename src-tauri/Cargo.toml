@@ -1,0 +1,18 @@
+[package]
+name = "pizarra-viva"
+version = "0.1.0"
+description = "Pizarra Viva — Pizarra espacial minimalista de datos y matemáticas"
+authors = ["Francisco"]
+edition = "2021"
+
+[lib]
+name = "pizarra_viva_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
