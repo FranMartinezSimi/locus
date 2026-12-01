@@ -285,6 +285,7 @@ export function evaluateBoard(
           break;
         case 'plot':
         case 'note':
+        case 'shape':
           results[nodeId] = {
             nodeId,
             status: 'ok',

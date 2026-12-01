@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   ChevronDown,
+  Circle,
+  Diamond,
   Download,
   FileText,
   Filter,
@@ -11,13 +13,15 @@ import {
   PenTool,
   Plus,
   Redo2,
+  Shapes,
   Sigma,
+  Square,
   Table2,
   TrendingUp,
   Undo2,
   Upload,
 } from 'lucide-react';
-import type { ThemeId, ToolMode } from '../../domain/types';
+import type { ShapeKind, ThemeId, ToolMode } from '../../domain/types';
 import { DEMO_BOARDS } from '../../core/persistence';
 import { isTauriDesktop } from '../../core/persistence/desktopSqlite';
 import { useBoardStore, type NodeKind } from '../../state/boardStore';
@@ -43,7 +47,18 @@ const NODE_OPTIONS: readonly {
   { kind: 'transform', label: 'Transformar', subtitle: 'Filtrar, muestrear o agrupar', icon: Filter },
   { kind: 'math', label: 'Cálculo', subtitle: 'Expresiones, sliders y OLS', icon: Sigma },
   { kind: 'plot', label: 'Gráfico', subtitle: 'Curva, dispersión o densidad', icon: TrendingUp },
-  { kind: 'note', label: 'Nota', subtitle: 'Markdown con fórmulas LaTeX', icon: FileText },
+  { kind: 'note', label: 'Nota', subtitle: 'Markdown, HTML, Mermaid y LaTeX', icon: FileText },
+];
+
+const SHAPE_OPTIONS: readonly {
+  readonly kind: ShapeKind;
+  readonly label: string;
+  readonly subtitle: string;
+  readonly icon: typeof Square;
+}[] = [
+  { kind: 'rect', label: 'Rectángulo', subtitle: 'Bloque / proceso conectable', icon: Square },
+  { kind: 'ellipse', label: 'Círculo', subtitle: 'Estado / inicio / fin conectable', icon: Circle },
+  { kind: 'diamond', label: 'Rombo', subtitle: 'Decisión / condición conectable', icon: Diamond },
 ];
 
 const THEME_OPTIONS: readonly {
@@ -81,13 +96,14 @@ export function TopBar() {
   const toggleInspector = useBoardStore((s) => s.toggleInspector);
   const setCamera = useBoardStore((s) => s.setCamera);
   const addNode = useBoardStore((s) => s.addNode);
+  const addShapeNode = useBoardStore((s) => s.addShapeNode);
   const undo = useBoardStore((s) => s.undo);
   const redo = useBoardStore((s) => s.redo);
   const loadDemo = useBoardStore((s) => s.loadDemo);
   const importDocument = useBoardStore((s) => s.importDocument);
   const exportDocument = useBoardStore((s) => s.exportDocument);
 
-  const [openMenu, setOpenMenu] = useState<'node' | 'demos' | null>(null);
+  const [openMenu, setOpenMenu] = useState<'node' | 'shapes' | 'demos' | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const menuHostRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -224,6 +240,51 @@ export function TopBar() {
               </button>
             );
           })}
+        </div>
+
+        <div className="pv-popover-anchor">
+          <button
+            type="button"
+            className={`pv-icon-btn${openMenu === 'shapes' ? ' is-active' : ''}`}
+            onClick={() => setOpenMenu((m) => (m === 'shapes' ? null : 'shapes'))}
+            title="Agregar forma conectable"
+            aria-expanded={openMenu === 'shapes'}
+          >
+            <Shapes size={14} />
+            <span>Formas</span>
+          </button>
+
+          {openMenu === 'shapes' && (
+            <div className="pv-popover align-left" role="menu">
+              {SHAPE_OPTIONS.map((opt) => {
+                const Icon = opt.icon;
+                return (
+                  <button
+                    key={opt.kind}
+                    type="button"
+                    className="pv-menu-item"
+                    role="menuitem"
+                    onClick={() => {
+                      const sidebarW = inspectorOpen ? 240 : 0;
+                      const vw = Math.max(400, window.innerWidth - sidebarW);
+                      const vh = Math.max(300, window.innerHeight - 46);
+                      const worldX = (vw / 2 - camera.x) / camera.zoom - 90;
+                      const worldY = (vh / 2 - camera.y) / camera.zoom - 46;
+                      addShapeNode(opt.kind, Math.round(worldX), Math.round(worldY));
+                      setActiveTool('select');
+                      setOpenMenu(null);
+                    }}
+                  >
+                    <Icon size={15} style={{ marginTop: 2, color: 'var(--accent)', flexShrink: 0 }} />
+                    <div>
+                      <div className="pv-menu-item-title">{opt.label}</div>
+                      <div className="pv-menu-item-sub">{opt.subtitle}</div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         <div className="pv-popover-anchor">

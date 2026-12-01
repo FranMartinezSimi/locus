@@ -10,6 +10,7 @@ import type {
   InkMode,
   InkStroke,
   InkWidth,
+  ShapeKind,
   ThemeId,
   ToolMode,
   Viewport,
@@ -70,6 +71,7 @@ export interface BoardStoreState {
 
   // Node & Edge CRUD
   addNode: (kind: NodeKind, x: number, y: number) => BoardNode;
+  addShapeNode: (shapeKind: ShapeKind, x: number, y: number) => BoardNode;
   updateNode: (id: string, updater: (node: BoardNode) => BoardNode) => void;
   moveNode: (id: string, x: number, y: number, pushHistory?: boolean) => void;
   deleteNode: (id: string) => void;
@@ -192,7 +194,19 @@ function createDefaultNode(kind: NodeKind, x: number, y: number): BoardNode {
         x,
         y,
         width: 300,
-        content: 'Escribe aquí tus observaciones con **Markdown** y $LaTeX$.',
+        content: 'Escribe aquí tus observaciones con **Markdown**, **HTML**, `mermaid` y $LaTeX$.',
+      };
+    case 'shape':
+      return {
+        id,
+        type: 'shape',
+        title: 'Forma',
+        x,
+        y,
+        width: 180,
+        height: 92,
+        shapeKind: 'rect',
+        label: 'Paso / Concepto',
       };
   }
 }
@@ -292,6 +306,44 @@ export const useBoardStore = create<BoardStoreState>((set, get) => ({
 
   addNode: (kind, x, y) => {
     const newNode = createDefaultNode(kind, x, y);
+    pendingDragSnapshot = null;
+    set((state) => {
+      const nextDoc: BoardDocument = {
+        ...state.doc,
+        nodes: [...state.doc.nodes, newNode],
+      };
+      const evaluation = evaluateBoard(nextDoc.nodes, nextDoc.edges);
+      scheduleAutosave(nextDoc);
+      return {
+        doc: nextDoc,
+        evaluation,
+        past: pushPast(state.past, state.doc),
+        future: [],
+        selectedNodeId: newNode.id,
+        selectedStrokeId: null,
+      };
+    });
+    return newNode;
+  },
+
+  addShapeNode: (shapeKind, x, y) => {
+    const meta: Record<ShapeKind, { title: string; label: string; width: number; height: number }> = {
+      rect: { title: 'Rectángulo', label: 'Proceso', width: 184, height: 84 },
+      ellipse: { title: 'Círculo', label: 'Inicio / Fin', width: 156, height: 96 },
+      diamond: { title: 'Rombo', label: '¿Condición?', width: 168, height: 112 },
+    };
+    const cfg = meta[shapeKind];
+    const newNode: BoardNode = {
+      id: nextId('shape'),
+      type: 'shape',
+      title: cfg.title,
+      x,
+      y,
+      width: cfg.width,
+      height: cfg.height,
+      shapeKind,
+      label: cfg.label,
+    };
     pendingDragSnapshot = null;
     set((state) => {
       const nextDoc: BoardDocument = {

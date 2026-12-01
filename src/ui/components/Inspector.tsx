@@ -8,6 +8,7 @@ const KIND_DOT_COLORS: Readonly<Record<BoardNode['type'], string>> = {
   math: '#7C3AED',
   plot: '#059669',
   note: '#71717A',
+  shape: '#0891B2',
 };
 
 function getViewportSize(inspectorOpen: boolean): { width: number; height: number } {

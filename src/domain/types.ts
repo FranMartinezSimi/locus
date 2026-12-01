@@ -249,7 +249,16 @@ export interface PlotNodeData extends BaseNode {
 
 export interface NoteNodeData extends BaseNode {
   readonly type: 'note';
-  readonly content: string; // Markdown + KaTeX
+  readonly content: string; // Markdown + KaTeX + HTML + Mermaid
+}
+
+export type ShapeKind = 'rect' | 'ellipse' | 'diamond';
+
+export interface ShapeNodeData extends BaseNode {
+  readonly type: 'shape';
+  readonly shapeKind: ShapeKind;
+  readonly label: string;
+  readonly accent?: string;
 }
 
 export type BoardNode =
@@ -257,7 +266,8 @@ export type BoardNode =
   | TransformNodeData
   | MathNodeData
   | PlotNodeData
-  | NoteNodeData;
+  | NoteNodeData
+  | ShapeNodeData;
 
 export interface BoardEdge {
   readonly id: string;

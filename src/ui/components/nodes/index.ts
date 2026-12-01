@@ -5,6 +5,7 @@ import { TransformNode } from './TransformNode';
 import { MathNode } from './MathNode';
 import { PlotNode } from './PlotNode';
 import { NoteNode } from './NoteNode';
+import { ShapeNode } from './ShapeNode';
 
 export type NodeId = string;
 
@@ -48,6 +49,13 @@ export function NodeRenderer(props: NodeRendererProps): React.JSX.Element {
       });
     case 'note':
       return React.createElement(NoteNode, {
+        node,
+        selected,
+        onStartConnect,
+        onEndConnect,
+      });
+    case 'shape':
+      return React.createElement(ShapeNode, {
         node,
         selected,
         onStartConnect,

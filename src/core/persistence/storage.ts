@@ -18,6 +18,7 @@ const VALID_NODE_TYPES: ReadonlySet<string> = new Set([
   'math',
   'plot',
   'note',
+  'shape',
 ]);
 const VALID_INK_MODES: ReadonlySet<string> = new Set(['smooth', 'autoshape', 'highlighter']);
 const VALID_POINTER_TYPES: ReadonlySet<string> = new Set(['mouse', 'pen', 'touch']);
