@@ -36,6 +36,47 @@ En la práctica diaria hay una brecha incómoda entre dos mundos:
 
 ---
 
+## Arquitectura
+
+Locus sigue una separación estricta en capas (Clean Architecture): el dominio y los motores de cómputo son funciones puras sin dependencias de interfaz, desacoplados del lienzo y de la capa nativa macOS.
+
+```mermaid
+flowchart TB
+  subgraph Desktop["macOS Desktop App (Tauri v2)"]
+    subgraph UI["Interfaz Minimalista (React + SVG)"]
+      Canvas["Lienzo Infinito + Tinta Inteligente"]
+      Nodes["Nodos (Datos · Transformar · Cálculo · Gráfico · Nota · Formas)"]
+      Shell["Barra Superior · Inspector · Configuración"]
+    end
+
+    Store["Estado Reactivo (Zustand + Undo/Redo Unificado)"]
+
+    subgraph Core["Núcleo Puro (TypeScript sin DOM)"]
+      DAG["Motor DAG (Kahn + Detección de Ciclos)"]
+      Data["Datos (Float64Array · CSV/JSON · PRNG · Resumen)"]
+      Math["Matemática (OLS IC 95% · Derivadas · Simpson · KaTeX)"]
+      Ink["Tinta (Suavizado + Auto-forma)"]
+    end
+
+    Domain["Dominio Inmutable (Contratos y Tipos)"]
+
+    subgraph Native["Backend Nativo (Rust)"]
+      SQLite["Persistencia Local (rusqlite · pizarra.db)"]
+      Export["Importar / Exportar (.pizarra.json · SVG · PNG)"]
+    end
+  end
+
+  UI --> Store
+  Store --> DAG
+  Store --> Ink
+  Store --> Native
+  DAG --> Data
+  DAG --> Math
+  Core --> Domain
+```
+
+---
+
 ## Atajos esenciales
 
 | Acción | Atajo |
