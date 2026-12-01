@@ -9,8 +9,12 @@ import { NodeShell } from './NodeShell';
 export interface NoteNodeProps {
   readonly node: NoteNodeData;
   readonly selected: boolean;
-  readonly onStartConnect: (fromNodeId: string, e: React.PointerEvent) => void;
-  readonly onEndConnect: (toNodeId: string) => void;
+  readonly onStartConnect: (
+    fromNodeId: string,
+    e: React.PointerEvent,
+    portSide?: 'in' | 'out',
+  ) => void;
+  readonly onEndConnect: (toNodeId: string, portSide?: 'in' | 'out') => void;
 }
 
 type NoteSegment =
@@ -286,6 +290,45 @@ export function NoteNode({
     }
   };
 
+  const insertSnippet = (snippet: string): void => {
+    const el = textareaRef.current;
+    if (!el) {
+      setDraft((prev) => (prev.trimEnd() ? `${prev.trimEnd()}\n\n${snippet}` : snippet));
+      return;
+    }
+    const start = el.selectionStart ?? draft.length;
+    const end = el.selectionEnd ?? draft.length;
+    const before = draft.slice(0, start);
+    const after = draft.slice(end);
+    const prefix = before.length > 0 && !before.endsWith('\n') ? '\n' : '';
+    const suffix = after.length > 0 && !after.startsWith('\n') ? '\n' : '';
+    const next = `${before}${prefix}${snippet}${suffix}${after}`;
+    setDraft(next);
+    const cursorPos = before.length + prefix.length + snippet.length;
+    requestAnimationFrame(() => {
+      if (textareaRef.current) {
+        textareaRef.current.focus();
+        textareaRef.current.setSelectionRange(cursorPos, cursorPos);
+      }
+    });
+  };
+
+  const NOTE_SNIPPETS: ReadonlyArray<{ readonly label: string; readonly content: string }> = [
+    {
+      label: '+ Mermaid',
+      content: '```mermaid\nflowchart LR\n  A[Inicio] --> B[Proceso]\n```',
+    },
+    {
+      label: '+ $$LaTeX$$',
+      content: '$$\\int_a^b f(x)\\,dx$$',
+    },
+    {
+      label: '+ Tabla',
+      content:
+        '<table style="width:100%;border-collapse:collapse;font-size:11.5px;margin:4px 0">\n<tr><th style="border-bottom:1px solid var(--border-strong);text-align:left;padding:3px 6px">Columna A</th><th style="border-bottom:1px solid var(--border-strong);text-align:left;padding:3px 6px">Columna B</th></tr>\n<tr><td style="padding:3px 6px">Dato 1</td><td style="padding:3px 6px">Dato 2</td></tr>\n</table>',
+    },
+  ];
+
   return (
     <NodeShell
       node={node}
@@ -306,6 +349,57 @@ export function NoteNode({
       >
         {editing ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {/* Compact 1-row Snippet Bar + Done button */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 4,
+                flexWrap: 'wrap',
+              }}
+            >
+              {NOTE_SNIPPETS.map((snip) => (
+                <button
+                  key={snip.label}
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => insertSnippet(snip.content)}
+                  style={{
+                    fontSize: 10.5,
+                    fontWeight: 500,
+                    padding: '2px 7px',
+                    borderRadius: 999,
+                    border: '1px solid var(--border-subtle)',
+                    background: 'var(--bg-subtle)',
+                    color: 'var(--text-secondary)',
+                    cursor: 'pointer',
+                    fontFamily: 'var(--font-sans)',
+                  }}
+                >
+                  {snip.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={commitDraft}
+                style={{
+                  marginLeft: 'auto',
+                  fontSize: 10.5,
+                  fontWeight: 600,
+                  padding: '2px 8px',
+                  borderRadius: 999,
+                  border: '1px solid var(--accent)',
+                  background: 'var(--bg-pill-accent)',
+                  color: 'var(--accent)',
+                  cursor: 'pointer',
+                  fontFamily: 'var(--font-sans)',
+                }}
+              >
+                Listo (⌘↵)
+              </button>
+            </div>
+
             <textarea
               ref={textareaRef}
               value={draft}
@@ -315,7 +409,8 @@ export function NoteNode({
               onChange={(e) => setDraft(e.target.value)}
               onBlur={commitDraft}
               onKeyDown={(e) => {
-                if (e.key === 'Escape') {
+                if (e.key === 'Escape' || ((e.metaKey || e.ctrlKey) && e.key === 'Enter')) {
+                  e.preventDefault();
                   commitDraft();
                 }
               }}
@@ -336,7 +431,7 @@ export function NoteNode({
               }}
             />
             <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
-              Markdown · HTML · $LaTeX$ · ```mermaid — clic fuera o Esc para renderizar
+              Markdown · HTML · $LaTeX$ · ```mermaid — ⌘↵, Esc o clic fuera para renderizar
             </span>
           </div>
         ) : (

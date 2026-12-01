@@ -1,14 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Circle,
+  FileText,
+  Filter,
+  Sigma,
+  Square,
+  Table2,
+  TrendingUp,
+} from 'lucide-react';
 import type {
   AutoShapeGeometry,
+  BoardEdge,
   BoardNode,
-  DatasetNodeData,
   InkPoint,
   InkStroke,
   Point2D,
+  ShapeKind,
 } from '../../domain/types';
 import { getStrokeSvgPath, hitTestStroke, recognizeAutoShape } from '../../core/ink';
-import { useBoardStore } from '../../state/boardStore';
+import { isTauriDesktop, saveBoardToSqlite } from '../../core/persistence/desktopSqlite';
+import { useBoardStore, type NodeKind } from '../../state/boardStore';
 import { NodeRenderer } from './nodes';
 
 const MINOR_GRID_PX = 32;
@@ -25,6 +36,7 @@ interface PanSession {
 
 interface ConnectSession {
   readonly fromNodeId: string;
+  readonly fromSide: 'in' | 'out';
   readonly startWorld: Point2D;
   readonly currentWorld: Point2D;
 }
@@ -34,6 +46,48 @@ interface DraftStrokeSession {
   readonly pointerType: 'mouse' | 'pen' | 'touch';
   readonly points: InkPoint[];
 }
+
+interface ContextMenuState {
+  readonly clientX: number;
+  readonly clientY: number;
+  readonly worldX: number;
+  readonly worldY: number;
+}
+
+interface ToastState {
+  readonly message: string;
+  readonly variant: 'error' | 'info';
+}
+
+interface RenderedEdge {
+  readonly edge: BoardEdge;
+  readonly path: string;
+  readonly mid: Point2D;
+  readonly label?: string;
+  readonly pillW: number;
+  readonly selected: boolean;
+}
+
+const CONTEXT_NODE_ITEMS: readonly {
+  readonly kind: NodeKind;
+  readonly label: string;
+  readonly icon: typeof Table2;
+}[] = [
+  { kind: 'dataset', label: 'Datos', icon: Table2 },
+  { kind: 'transform', label: 'Transformar', icon: Filter },
+  { kind: 'math', label: 'Cálculo', icon: Sigma },
+  { kind: 'plot', label: 'Gráfico', icon: TrendingUp },
+  { kind: 'note', label: 'Nota', icon: FileText },
+];
+
+const CONTEXT_SHAPE_ITEMS: readonly {
+  readonly kind: ShapeKind;
+  readonly label: string;
+  readonly icon: typeof Square;
+}[] = [
+  { kind: 'rect', label: 'Rectángulo', icon: Square },
+  { kind: 'ellipse', label: 'Círculo', icon: Circle },
+];
 
 function normalizePointerType(raw: string): 'mouse' | 'pen' | 'touch' {
   if (raw === 'pen' || raw === 'touch') {
@@ -55,6 +109,13 @@ function isEditableElement(target: EventTarget | null): boolean {
   );
 }
 
+function isInsideNodeOrMenu(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) {
+    return false;
+  }
+  return Boolean(target.closest('[data-node-id], .pv-context-menu, .pv-edge-group, .pv-edge-delete-btn'));
+}
+
 function isInsideScrollableNode(target: EventTarget | null, deltaY: number): boolean {
   let el = target instanceof HTMLElement ? target : null;
   while (el && !el.classList.contains('pv-canvas-stage')) {
@@ -72,6 +133,49 @@ function isInsideScrollableNode(target: EventTarget | null, deltaY: number): boo
     el = el.parentElement;
   }
   return false;
+}
+
+function detectPastedDataset(
+  raw: string,
+): { readonly format: 'csv' | 'tsv' | 'json'; readonly title: string } | null {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+    try {
+      const parsed: unknown = JSON.parse(trimmed);
+      if (
+        Array.isArray(parsed) &&
+        parsed.length > 0 &&
+        typeof parsed[0] === 'object' &&
+        parsed[0] !== null
+      ) {
+        return { format: 'json', title: 'pegado.json' };
+      }
+    } catch {
+      // Not valid JSON array; continue checking tabular text.
+    }
+  }
+
+  const lines = trimmed.split(/\r?\n/).filter((l) => l.trim().length > 0);
+  if (lines.length < 2) {
+    return null;
+  }
+
+  if (lines[0].includes('\t') && lines[1].includes('\t')) {
+    return { format: 'tsv', title: 'pegado.tsv' };
+  }
+
+  if (
+    (lines[0].includes(',') && lines[1].includes(',')) ||
+    (lines[0].includes(';') && lines[1].includes(';'))
+  ) {
+    return { format: 'csv', title: 'pegado.csv' };
+  }
+
+  return null;
 }
 
 function computeBezierPath(start: Point2D, end: Point2D): { path: string; mid: Point2D } {
@@ -261,25 +365,34 @@ export function Canvas() {
   const inkSize = useBoardStore((s) => s.inkSize);
   const selectedNodeId = useBoardStore((s) => s.selectedNodeId);
   const selectedStrokeId = useBoardStore((s) => s.selectedStrokeId);
+  const selectedEdgeId = useBoardStore((s) => s.selectedEdgeId);
 
   const setCamera = useBoardStore((s) => s.setCamera);
+  const fitToView = useBoardStore((s) => s.fitToView);
   const setActiveTool = useBoardStore((s) => s.setActiveTool);
   const selectNode = useBoardStore((s) => s.selectNode);
   const selectStroke = useBoardStore((s) => s.selectStroke);
+  const selectEdge = useBoardStore((s) => s.selectEdge);
   const deleteNode = useBoardStore((s) => s.deleteNode);
+  const duplicateNode = useBoardStore((s) => s.duplicateNode);
   const connectNodes = useBoardStore((s) => s.connectNodes);
   const deleteEdge = useBoardStore((s) => s.deleteEdge);
   const addNode = useBoardStore((s) => s.addNode);
-  const updateNode = useBoardStore((s) => s.updateNode);
+  const addShapeNode = useBoardStore((s) => s.addShapeNode);
+  const createDatasetFromText = useBoardStore((s) => s.createDatasetFromText);
   const addStroke = useBoardStore((s) => s.addStroke);
   const deleteStroke = useBoardStore((s) => s.deleteStroke);
+  const saveNow = useBoardStore((s) => s.saveNow);
+  const setSaveStatus = useBoardStore((s) => s.setSaveStatus);
   const undo = useBoardStore((s) => s.undo);
   const redo = useBoardStore((s) => s.redo);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const worldRef = useRef<HTMLDivElement | null>(null);
+  const contextMenuRef = useRef<HTMLDivElement | null>(null);
   const panRef = useRef<PanSession | null>(null);
   const draftRef = useRef<DraftStrokeSession | null>(null);
+  const erasingPointerIdRef = useRef<number | null>(null);
 
   const [spacePressed, setSpacePressed] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
@@ -287,8 +400,13 @@ export function Canvas() {
   const [draftPoints, setDraftPoints] = useState<readonly InkPoint[] | null>(null);
   const [draftPointerType, setDraftPointerType] = useState<'mouse' | 'pen' | 'touch'>('mouse');
   const [isDraggingFile, setIsDraggingFile] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [nodeHeights, setNodeHeights] = useState<Readonly<Record<string, number>>>({});
+
+  const showToast = useCallback((message: string, variant: 'error' | 'info' = 'error') => {
+    setToast({ message, variant });
+  }, []);
 
   const screenToWorld = useCallback((clientX: number, clientY: number): Point2D => {
     const rect = stageRef.current?.getBoundingClientRect();
@@ -345,12 +463,26 @@ export function Canvas() {
 
   // Auto-dismiss toast messages
   useEffect(() => {
-    if (!toastMessage) {
+    if (!toast) {
       return;
     }
-    const timer = window.setTimeout(() => setToastMessage(null), 2800);
+    const timer = window.setTimeout(() => setToast(null), 2600);
     return () => window.clearTimeout(timer);
-  }, [toastMessage]);
+  }, [toast]);
+
+  // Close context creation menu on outside pointer down
+  useEffect(() => {
+    if (!contextMenu) {
+      return;
+    }
+    const handleOutside = (e: PointerEvent) => {
+      if (contextMenuRef.current && !contextMenuRef.current.contains(e.target as Node)) {
+        setContextMenu(null);
+      }
+    };
+    window.addEventListener('pointerdown', handleOutside);
+    return () => window.removeEventListener('pointerdown', handleOutside);
+  }, [contextMenu]);
 
   // Wheel pan & pinch-to-zoom (Ctrl/Cmd + wheel)
   useEffect(() => {
@@ -392,9 +524,77 @@ export function Canvas() {
     return () => stage.removeEventListener('wheel', handleWheel);
   }, [setCamera]);
 
-  // Global keyboard shortcuts
+  // Global Cmd/Ctrl+V paste to create DatasetNode from TSV/CSV/JSON array
   useEffect(() => {
+    const handlePaste = (e: ClipboardEvent) => {
+      if (isEditableElement(e.target) || isEditableElement(document.activeElement)) {
+        return;
+      }
+      const raw = e.clipboardData?.getData('text/plain');
+      if (!raw) {
+        return;
+      }
+      const detected = detectPastedDataset(raw);
+      if (!detected) {
+        return;
+      }
+      e.preventDefault();
+      const rect = stageRef.current?.getBoundingClientRect();
+      const cam = useBoardStore.getState().camera;
+      const vw = rect ? rect.width : window.innerWidth;
+      const vh = rect ? rect.height : window.innerHeight - 46;
+      const worldX = Math.round((vw / 2 - cam.x) / cam.zoom - 155);
+      const worldY = Math.round((vh / 2 - cam.y) / cam.zoom - 100);
+      createDatasetFromText(raw.trim(), detected.format, detected.title, worldX, worldY);
+      setActiveTool('select');
+      showToast('Dataset pegado', 'info');
+    };
+
+    window.addEventListener('paste', handlePaste);
+    return () => window.removeEventListener('paste', handlePaste);
+  }, [createDatasetFromText, setActiveTool, showToast]);
+
+  // Global macOS keyboard shortcuts
+  useEffect(() => {
+    const zoomByFactor = (factor: number | 'reset') => {
+      const rect = stageRef.current?.getBoundingClientRect();
+      const cam = useBoardStore.getState().camera;
+      const cx = (rect ? rect.width : window.innerWidth) / 2;
+      const cy = (rect ? rect.height : window.innerHeight - 46) / 2;
+      const worldX = (cx - cam.x) / cam.zoom;
+      const worldY = (cy - cam.y) / cam.zoom;
+      const nextZoom =
+        factor === 'reset' ? 1 : Math.min(3, Math.max(0.2, cam.zoom * factor));
+      setCamera({
+        x: cx - worldX * nextZoom,
+        y: cy - worldY * nextZoom,
+        zoom: nextZoom,
+      });
+    };
+
     const handleKeyDown = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      const key = e.key.toLowerCase();
+
+      // Cmd/Ctrl+S saves immediately even when editing inside a node
+      if (mod && key === 's') {
+        e.preventDefault();
+        void (async () => {
+          await saveNow();
+          if (isTauriDesktop()) {
+            setSaveStatus('saving');
+            try {
+              await saveBoardToSqlite(useBoardStore.getState().doc);
+              setSaveStatus('saved');
+            } catch {
+              setSaveStatus('error');
+            }
+          }
+          showToast('Guardado', 'info');
+        })();
+        return;
+      }
+
       if (e.code === 'Space' && !isEditableElement(e.target)) {
         e.preventDefault();
         setSpacePressed(true);
@@ -404,9 +604,6 @@ export function Canvas() {
       if (isEditableElement(e.target)) {
         return;
       }
-
-      const mod = e.metaKey || e.ctrlKey;
-      const key = e.key.toLowerCase();
 
       if (mod && key === 'z') {
         e.preventDefault();
@@ -424,11 +621,51 @@ export function Canvas() {
         return;
       }
 
+      if (mod && key === 'd') {
+        e.preventDefault();
+        const selectedId = useBoardStore.getState().selectedNodeId;
+        if (selectedId) {
+          duplicateNode(selectedId);
+        }
+        return;
+      }
+
+      if (mod && (e.key === '0' || e.code === 'Digit0')) {
+        e.preventDefault();
+        zoomByFactor('reset');
+        return;
+      }
+
+      if (mod && (e.key === '=' || e.key === '+')) {
+        e.preventDefault();
+        zoomByFactor(1.15);
+        return;
+      }
+
+      if (mod && (e.key === '-' || e.key === '_')) {
+        e.preventDefault();
+        zoomByFactor(1 / 1.15);
+        return;
+      }
+
+      if (!mod && !e.altKey && (e.key === '!' || (e.shiftKey && e.code === 'Digit1'))) {
+        e.preventDefault();
+        const rect = stageRef.current?.getBoundingClientRect();
+        fitToView(
+          rect ? rect.width : window.innerWidth,
+          rect ? rect.height : window.innerHeight - 46,
+        );
+        return;
+      }
+
       if (e.key === 'Backspace' || e.key === 'Delete') {
         const state = useBoardStore.getState();
         if (state.selectedNodeId) {
           e.preventDefault();
           deleteNode(state.selectedNodeId);
+        } else if (state.selectedEdgeId) {
+          e.preventDefault();
+          deleteEdge(state.selectedEdgeId);
         } else if (state.selectedStrokeId) {
           e.preventDefault();
           deleteStroke(state.selectedStrokeId);
@@ -443,10 +680,15 @@ export function Canvas() {
           setActiveTool('pen');
         } else if (key === 'a') {
           setActiveTool('arrow');
+        } else if (key === 'e') {
+          setActiveTool('eraser');
         } else if (e.key === 'Escape') {
+          setActiveTool('select');
+          setContextMenu(null);
           setConnecting(null);
           selectNode(null);
           selectStroke(null);
+          selectEdge(null);
         }
       }
     };
@@ -469,7 +711,23 @@ export function Canvas() {
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', handleBlur);
     };
-  }, [deleteNode, deleteStroke, redo, selectNode, selectStroke, setActiveTool, undo]);
+  }, [
+    deleteEdge,
+    deleteNode,
+    deleteStroke,
+    duplicateNode,
+    fitToView,
+    redo,
+    saveNow,
+    selectEdge,
+    selectNode,
+    selectStroke,
+    setActiveTool,
+    setCamera,
+    setSaveStatus,
+    showToast,
+    undo,
+  ]);
 
   // Live rubber-band wire pointer tracking
   useEffect(() => {
@@ -509,41 +767,121 @@ export function Canvas() {
     [nodeHeights],
   );
 
+  const renderedEdges = useMemo<readonly RenderedEdge[]>(() => {
+    const list: RenderedEdge[] = [];
+    for (const edge of edges) {
+      const sourceNode = nodesById.get(edge.source);
+      const targetNode = nodesById.get(edge.target);
+      if (!sourceNode || !targetNode) {
+        continue;
+      }
+      const start: Point2D = {
+        x: sourceNode.x + sourceNode.width,
+        y: sourceNode.y + getNodeHeight(sourceNode) / 2,
+      };
+      const end: Point2D = {
+        x: targetNode.x,
+        y: targetNode.y + getNodeHeight(targetNode) / 2,
+      };
+      const { path, mid } = computeBezierPath(start, end);
+      const label = edge.label ?? evaluation.results[edge.source]?.edgeLabel;
+      const pillW = label ? Math.max(46, label.length * 6.5 + 16) : 0;
+      list.push({
+        edge,
+        path,
+        mid,
+        label,
+        pillW,
+        selected: selectedEdgeId === edge.id,
+      });
+    }
+    return list;
+  }, [edges, evaluation.results, getNodeHeight, nodesById, selectedEdgeId]);
+
   const handleStartConnect = useCallback(
-    (fromNodeId: string, e: React.PointerEvent) => {
+    (fromNodeId: string, e: React.PointerEvent, portSide: 'in' | 'out' = 'out') => {
       const fromNode = useBoardStore.getState().doc.nodes.find((n) => n.id === fromNodeId);
       if (!fromNode) {
         return;
       }
       const startWorld: Point2D = {
-        x: fromNode.x + fromNode.width,
+        x: portSide === 'in' ? fromNode.x : fromNode.x + fromNode.width,
         y: fromNode.y + getNodeHeight(fromNode) / 2,
       };
       const currentWorld = screenToWorld(e.clientX, e.clientY);
-      setConnecting({ fromNodeId, startWorld, currentWorld });
+      setConnecting({ fromNodeId, fromSide: portSide, startWorld, currentWorld });
     },
     [getNodeHeight, screenToWorld],
   );
 
   const handleEndConnect = useCallback(
-    (toNodeId: string) => {
+    (toNodeId: string, _portSide?: 'in' | 'out') => {
       if (!connecting) {
         return;
       }
-      const fromId = connecting.fromNodeId;
+      const { fromNodeId, fromSide } = connecting;
       setConnecting(null);
-      if (fromId === toNodeId) {
+      if (fromNodeId === toNodeId) {
         return;
       }
-      const result = connectNodes(fromId, toNodeId);
+      const sourceId = fromSide === 'in' ? toNodeId : fromNodeId;
+      const targetId = fromSide === 'in' ? fromNodeId : toNodeId;
+      const result = connectNodes(sourceId, targetId);
       if (!result.ok && result.error) {
-        setToastMessage(result.error);
+        showToast(result.error, 'error');
       }
     },
-    [connectNodes, connecting],
+    [connectNodes, connecting, showToast],
   );
 
+  const eraseStrokesAt = useCallback(
+    (worldPt: Point2D) => {
+      const state = useBoardStore.getState();
+      const hitTolerance = 12 / Math.max(0.3, state.camera.zoom);
+      for (let i = state.doc.strokes.length - 1; i >= 0; i--) {
+        if (hitTestStroke(state.doc.strokes[i], worldPt, hitTolerance)) {
+          deleteStroke(state.doc.strokes[i].id);
+        }
+      }
+    },
+    [deleteStroke],
+  );
+
+  const openContextMenuAt = useCallback(
+    (clientX: number, clientY: number) => {
+      const worldPt = screenToWorld(clientX, clientY);
+      const clampedX = Math.max(8, Math.min(window.innerWidth - 200, clientX));
+      const clampedY = Math.max(54, Math.min(window.innerHeight - 280, clientY));
+      setContextMenu({
+        clientX: clampedX,
+        clientY: clampedY,
+        worldX: Math.round(worldPt.x),
+        worldY: Math.round(worldPt.y),
+      });
+    },
+    [screenToWorld],
+  );
+
+  const handleStageDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (activeTool !== 'select' || spacePressed || isInsideNodeOrMenu(e.target)) {
+      return;
+    }
+    openContextMenuAt(e.clientX, e.clientY);
+  };
+
+  const handleStageContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (isInsideNodeOrMenu(e.target) || isEditableElement(e.target)) {
+      return;
+    }
+    e.preventDefault();
+    openContextMenuAt(e.clientX, e.clientY);
+  };
+
   const handleStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (contextMenu && !contextMenuRef.current?.contains(e.target as Node)) {
+      setContextMenu(null);
+    }
+
     // Middle mouse or Space + primary drag => pan canvas
     if (e.button === 1 || (spacePressed && e.button === 0)) {
       e.preventDefault();
@@ -565,6 +903,18 @@ export function Canvas() {
 
     const worldPt = screenToWorld(e.clientX, e.clientY);
 
+    // Stroke-by-stroke eraser
+    if (activeTool === 'eraser') {
+      e.preventDefault();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      erasingPointerIdRef.current = e.pointerId;
+      selectNode(null);
+      selectStroke(null);
+      selectEdge(null);
+      eraseStrokesAt(worldPt);
+      return;
+    }
+
     // Smart Ink capture when pen or arrow tool is active
     if (activeTool === 'pen' || activeTool === 'arrow') {
       e.preventDefault();
@@ -581,6 +931,7 @@ export function Canvas() {
       setDraftPoints([initialPoint]);
       selectNode(null);
       selectStroke(null);
+      selectEdge(null);
       return;
     }
 
@@ -600,6 +951,7 @@ export function Canvas() {
     } else {
       selectNode(null);
       selectStroke(null);
+      selectEdge(null);
     }
   };
 
@@ -613,6 +965,19 @@ export function Canvas() {
         y: pan.startCamY + dy,
         zoom: useBoardStore.getState().camera.zoom,
       });
+      return;
+    }
+
+    if (erasingPointerIdRef.current === e.pointerId) {
+      const nativeEvent = e.nativeEvent;
+      const coalesced =
+        typeof nativeEvent.getCoalescedEvents === 'function'
+          ? nativeEvent.getCoalescedEvents()
+          : [nativeEvent];
+      const events = coalesced.length > 0 ? coalesced : [nativeEvent];
+      for (const ev of events) {
+        eraseStrokesAt(screenToWorld(ev.clientX, ev.clientY));
+      }
       return;
     }
 
@@ -640,6 +1005,14 @@ export function Canvas() {
     if (pan && pan.pointerId === e.pointerId) {
       panRef.current = null;
       setIsPanning(false);
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+      return;
+    }
+
+    if (erasingPointerIdRef.current === e.pointerId) {
+      erasingPointerIdRef.current = null;
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
         e.currentTarget.releasePointerCapture(e.pointerId);
       }
@@ -715,36 +1088,15 @@ export function Canvas() {
       try {
         const rawText = await file.text();
         const format = inferFormatFromFilename(file.name);
-        const created = addNode(
-          'dataset',
+        createDatasetFromText(
+          rawText,
+          format,
+          file.name,
           Math.round(dropWorld.x - 155 + i * 28),
           Math.round(dropWorld.y - 80 + i * 28),
         );
-        updateNode(created.id, (n): DatasetNodeData => {
-          if (n.type !== 'dataset') {
-            return {
-              id: created.id,
-              type: 'dataset',
-              title: file.name,
-              x: n.x,
-              y: n.y,
-              width: 310,
-              rawText,
-              format,
-              sampling: { mode: 'all' },
-            };
-          }
-          return {
-            ...n,
-            title: file.name,
-            rawText,
-            format,
-            sampling: { mode: 'all' },
-            selectedColumn: undefined,
-          };
-        });
       } catch {
-        setToastMessage(`No se pudo cargar ${file.name}`);
+        showToast(`No se pudo cargar ${file.name}`, 'error');
       }
     }
   };
@@ -765,9 +1117,11 @@ export function Canvas() {
       ? 'grabbing'
       : spacePressed
         ? 'grab'
-        : activeTool === 'pen' || activeTool === 'arrow'
-          ? 'crosshair'
-          : 'default',
+        : activeTool === 'eraser'
+          ? 'cell'
+          : activeTool === 'pen' || activeTool === 'arrow'
+            ? 'crosshair'
+            : 'default',
   };
 
   const draftPreviewPath = useMemo(() => {
@@ -784,7 +1138,8 @@ export function Canvas() {
     });
   }, [activeTool, draftPointerType, draftPoints, inkMode, inkSize]);
 
-  const inkInteractive = activeTool === 'pen' || activeTool === 'arrow';
+  const inkInteractive = activeTool === 'pen' || activeTool === 'arrow' || activeTool === 'eraser';
+  const isEmptyCanvas = nodes.length === 0 && strokes.length === 0;
 
   return (
     <div
@@ -795,10 +1150,20 @@ export function Canvas() {
       onPointerMove={handleStagePointerMove}
       onPointerUp={finishStagePointer}
       onPointerCancel={finishStagePointer}
+      onDoubleClick={handleStageDoubleClick}
+      onContextMenu={handleStageContextMenu}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={(e) => void handleDrop(e)}
     >
+      {isEmptyCanvas && (
+        <div className="pv-empty-hint" aria-live="polite">
+          <span className="pv-empty-hint-text">
+            Doble clic para crear un nodo · Arrastra un CSV · ⌘V para pegar datos
+          </span>
+        </div>
+      )}
+
       <div
         ref={worldRef}
         className="pv-canvas-world"
@@ -806,41 +1171,61 @@ export function Canvas() {
           transform: `translate3d(${camera.x}px, ${camera.y}px, 0) scale(${camera.zoom})`,
         }}
       >
-        {/* Layer 1: SVG DAG Cables */}
+        {/* Layer 1: SVG DAG Cables (under nodes) */}
         <svg className="pv-svg-layer" aria-label="Conexiones entre nodos">
-          {edges.map((edge) => {
-            const sourceNode = nodesById.get(edge.source);
-            const targetNode = nodesById.get(edge.target);
-            if (!sourceNode || !targetNode) {
+          {renderedEdges.map(({ edge, path, selected }) => (
+            <g
+              key={edge.id}
+              className={`pv-edge-group${selected ? ' is-selected' : ''}`}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                selectEdge(edge.id);
+              }}
+            >
+              <title>Clic para seleccionar conexión</title>
+              <path className="pv-edge-hit" d={path} />
+              <path className="pv-edge-path" d={path} />
+            </g>
+          ))}
+        </svg>
+
+        {/* Layer 2: Interactive Nodes */}
+        <div style={{ pointerEvents: inkInteractive || spacePressed ? 'none' : 'auto' }}>
+          {nodes.map((node) => (
+            <NodeRenderer
+              key={node.id}
+              node={node}
+              selected={selectedNodeId === node.id}
+              onStartConnect={handleStartConnect}
+              onEndConnect={handleEndConnect}
+            />
+          ))}
+        </div>
+
+        {/* Layer 2.5: DAG Edge Midpoint Pills, Selected Delete Button & Rubber-Band Wire (above nodes) */}
+        <svg className="pv-svg-layer" aria-label="Etiquetas de conexiones">
+          {renderedEdges.map(({ edge, mid, label, pillW, selected }) => {
+            if (!label && !selected) {
               return null;
             }
-            const start: Point2D = {
-              x: sourceNode.x + sourceNode.width,
-              y: sourceNode.y + getNodeHeight(sourceNode) / 2,
-            };
-            const end: Point2D = {
-              x: targetNode.x,
-              y: targetNode.y + getNodeHeight(targetNode) / 2,
-            };
-            const { path, mid } = computeBezierPath(start, end);
-            const label = edge.label ?? evaluation.results[edge.source]?.edgeLabel;
-            const pillW = label ? Math.max(46, label.length * 6.5 + 16) : 0;
+            const deleteOffsetX = label ? pillW / 2 + 13 : 0;
 
             return (
               <g
-                key={edge.id}
-                className="pv-edge-group"
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  deleteEdge(edge.id);
-                }}
+                key={`pill-${edge.id}`}
+                transform={`translate(${mid.x.toFixed(1)}, ${mid.y.toFixed(1)})`}
               >
-                <title>Clic para eliminar conexión</title>
-                <path className="pv-edge-hit" d={path} />
-                <path className="pv-edge-path" d={path} />
                 {label && (
-                  <g transform={`translate(${mid.x.toFixed(1)}, ${mid.y.toFixed(1)})`}>
+                  <g
+                    className={`pv-edge-group${selected ? ' is-selected' : ''}`}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      selectEdge(edge.id);
+                    }}
+                  >
+                    <title>Clic para seleccionar conexión</title>
                     <rect
                       className="pv-edge-pill-bg"
                       x={-pillW / 2}
@@ -859,6 +1244,29 @@ export function Canvas() {
                     </text>
                   </g>
                 )}
+
+                {selected && (
+                  <g
+                    className="pv-edge-delete-btn"
+                    transform={`translate(${deleteOffsetX.toFixed(1)}, 0)`}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      deleteEdge(edge.id);
+                    }}
+                  >
+                    <title>Eliminar conexión (⌫)</title>
+                    <circle className="pv-edge-delete-bg" cx={0} cy={0} r={9} />
+                    <text
+                      className="pv-edge-delete-icon"
+                      x={0}
+                      y={4}
+                      textAnchor="middle"
+                    >
+                      ×
+                    </text>
+                  </g>
+                )}
               </g>
             );
           })}
@@ -866,7 +1274,11 @@ export function Canvas() {
           {/* Live rubber-band wire while dragging from a port */}
           {connecting && (
             <path
-              d={computeBezierPath(connecting.startWorld, connecting.currentWorld).path}
+              d={
+                connecting.fromSide === 'in'
+                  ? computeBezierPath(connecting.currentWorld, connecting.startWorld).path
+                  : computeBezierPath(connecting.startWorld, connecting.currentWorld).path
+              }
               fill="none"
               stroke="var(--accent)"
               strokeWidth={2}
@@ -874,19 +1286,6 @@ export function Canvas() {
             />
           )}
         </svg>
-
-        {/* Layer 2: Interactive Nodes */}
-        <div style={{ pointerEvents: inkInteractive || spacePressed ? 'none' : 'auto' }}>
-          {nodes.map((node) => (
-            <NodeRenderer
-              key={node.id}
-              node={node}
-              selected={selectedNodeId === node.id}
-              onStartConnect={handleStartConnect}
-              onEndConnect={handleEndConnect}
-            />
-          ))}
-        </div>
 
         {/* Layer 3: Smart Ink SVG */}
         <svg className="pv-svg-layer" aria-label="Tinta inteligente">
@@ -965,13 +1364,71 @@ export function Canvas() {
         </svg>
       </div>
 
+      {/* Double-click / Right-click Floating Context Creation Menu */}
+      {contextMenu && (
+        <div
+          ref={contextMenuRef}
+          className="pv-context-menu"
+          role="menu"
+          aria-label="Crear nodo en el lienzo"
+          style={{ left: contextMenu.clientX, top: contextMenu.clientY }}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          {CONTEXT_NODE_ITEMS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.kind}
+                type="button"
+                className="pv-context-item"
+                role="menuitem"
+                onClick={() => {
+                  addNode(item.kind, contextMenu.worldX, contextMenu.worldY);
+                  setActiveTool('select');
+                  setContextMenu(null);
+                }}
+              >
+                <Icon size={14} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+
+          <div className="pv-menu-divider" role="separator" />
+
+          {CONTEXT_SHAPE_ITEMS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.kind}
+                type="button"
+                className="pv-context-item"
+                role="menuitem"
+                onClick={() => {
+                  addShapeNode(item.kind, contextMenu.worldX, contextMenu.worldY);
+                  setActiveTool('select');
+                  setContextMenu(null);
+                }}
+              >
+                <Icon size={14} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {isDraggingFile && (
         <div className="pv-drop-overlay">
           <div className="pv-drop-badge">Suelta CSV, TSV o JSON para crear un nodo de Datos</div>
         </div>
       )}
 
-      {toastMessage && <div className="pv-toast">{toastMessage}</div>}
+      {toast && (
+        <div className={`pv-toast${toast.variant === 'info' ? ' is-info' : ''}`}>
+          {toast.message}
+        </div>
+      )}
     </div>
   );
 }

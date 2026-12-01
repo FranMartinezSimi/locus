@@ -18,8 +18,12 @@ import { NodeShell } from './NodeShell';
 export interface PlotNodeProps {
   readonly node: PlotNodeData;
   readonly selected: boolean;
-  readonly onStartConnect: (fromNodeId: string, e: React.PointerEvent) => void;
-  readonly onEndConnect: (toNodeId: string) => void;
+  readonly onStartConnect: (
+    fromNodeId: string,
+    e: React.PointerEvent,
+    portSide?: 'in' | 'out',
+  ) => void;
+  readonly onEndConnect: (toNodeId: string, portSide?: 'in' | 'out') => void;
 }
 
 interface UpstreamPlotData {
@@ -41,9 +45,13 @@ const PLOT_TYPES: ReadonlyArray<{ readonly id: PlotType; readonly label: string 
 
 const SVG_W = 420;
 const SVG_H = 240;
-const PAD = { top: 18, right: 18, bottom: 32, left: 46 };
+const PAD = { top: 18, right: 18, bottom: 32, left: 54 };
 const PLOT_W = SVG_W - PAD.left - PAD.right;
 const PLOT_H = SVG_H - PAD.top - PAD.bottom;
+
+function computeBadgeWidth(text: string): number {
+  return Math.max(120, Math.ceil(text.length * 5.8 + 16));
+}
 
 function niceTicks(min: number, max: number, count = 5): number[] {
   if (!Number.isFinite(min) || !Number.isFinite(max)) {
@@ -841,32 +849,36 @@ function renderScatterPlot(
       ))}
 
       {/* Crisp R² & CI badge */}
-      {reg && (
-        <g transform={`translate(${PAD.left + 8}, ${PAD.top + 4})`}>
-          <rect
-            x={0}
-            y={0}
-            width={node.showConfidenceBand ? 186 : 92}
-            height={19}
-            rx={5}
-            fill="var(--bg-card)"
-            fillOpacity={0.9}
-            stroke="var(--border-subtle)"
-          />
-          <text
-            x={7}
-            y={13}
-            fill="var(--text-primary)"
-            fontSize={9.5}
-            fontFamily="var(--font-mono)"
-            fontWeight={600}
-          >
-            {node.showConfidenceBand
-              ? `R²=${reg.r2.toFixed(3)} · IC 95% (t, n=${reg.n})`
-              : `R² = ${reg.r2.toFixed(3)}`}
-          </text>
-        </g>
-      )}
+      {reg && (() => {
+        const badgeText = node.showConfidenceBand
+          ? `R²=${reg.r2.toFixed(3)} · IC 95% (t, n=${reg.n})`
+          : `R² = ${reg.r2.toFixed(3)}`;
+        const badgeW = computeBadgeWidth(badgeText);
+        return (
+          <g transform={`translate(${PAD.left + 8}, ${PAD.top + 4})`}>
+            <rect
+              x={0}
+              y={0}
+              width={badgeW}
+              height={19}
+              rx={5}
+              fill="var(--bg-card)"
+              fillOpacity={0.9}
+              stroke="var(--border-subtle)"
+            />
+            <text
+              x={7}
+              y={13}
+              fill="var(--text-primary)"
+              fontSize={9.5}
+              fontFamily="var(--font-mono)"
+              fontWeight={600}
+            >
+              {badgeText}
+            </text>
+          </g>
+        );
+      })()}
     </g>
   );
 }
@@ -1057,35 +1069,39 @@ function renderCurvePlot(node: PlotNodeData, upstream: UpstreamPlotData): React.
       </g>
 
       {/* Top-left legend / info pill */}
-      {(integral || tangentInfo) && (
-        <g transform={`translate(${PAD.left + 8}, ${PAD.top + 4})`}>
-          <rect
-            x={0}
-            y={0}
-            width={integral && tangentInfo ? 228 : 132}
-            height={19}
-            rx={5}
-            fill="var(--bg-card)"
-            fillOpacity={0.92}
-            stroke="var(--border-subtle)"
-          />
-          <text
-            x={7}
-            y={13}
-            fill="var(--text-primary)"
-            fontSize={9.5}
-            fontFamily="var(--font-mono)"
-            fontWeight={600}
-          >
-            {[
-              integral ? `∫[${integral.a},${integral.b}] = ${integral.area.toFixed(2)}` : null,
-              tangentInfo ? `f'(${tangentInfo.x0.toFixed(1)}) = ${tangentInfo.slope.toFixed(2)}` : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </text>
-        </g>
-      )}
+      {(integral || tangentInfo) && (() => {
+        const badgeText = [
+          integral ? `∫[${integral.a},${integral.b}] = ${integral.area.toFixed(2)}` : null,
+          tangentInfo ? `f'(${tangentInfo.x0.toFixed(1)}) = ${tangentInfo.slope.toFixed(2)}` : null,
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        const badgeW = computeBadgeWidth(badgeText);
+        return (
+          <g transform={`translate(${PAD.left + 8}, ${PAD.top + 4})`}>
+            <rect
+              x={0}
+              y={0}
+              width={badgeW}
+              height={19}
+              rx={5}
+              fill="var(--bg-card)"
+              fillOpacity={0.92}
+              stroke="var(--border-subtle)"
+            />
+            <text
+              x={7}
+              y={13}
+              fill="var(--text-primary)"
+              fontSize={9.5}
+              fontFamily="var(--font-mono)"
+              fontWeight={600}
+            >
+              {badgeText}
+            </text>
+          </g>
+        );
+      })()}
     </g>
   );
 }
@@ -1157,43 +1173,48 @@ function renderDistributionPlot(
           strokeDasharray="4 3"
         />
         <text
-          x={toX(dist.mean) + 4}
+          x={toX(dist.mean) - 6}
           y={PAD.top + 12}
+          textAnchor="end"
           fill="var(--text-secondary)"
           fontSize={9.5}
           fontFamily="var(--font-mono)"
         >
-          μ={dist.mean.toFixed(1)}
+          μ = {dist.mean.toFixed(1)}
         </text>
 
         {/* PDF curve */}
         <path d={curvePath} fill="none" stroke="var(--accent)" strokeWidth={2.2} />
 
         {/* Tail probability badge */}
-        {dist.tailAbove !== undefined && dist.tailProbability !== undefined && (
-          <g transform={`translate(${PAD.left + PLOT_W - 152}, ${PAD.top + 4})`}>
-            <rect
-              x={0}
-              y={0}
-              width={148}
-              height={19}
-              rx={5}
-              fill="var(--danger-soft)"
-              stroke="var(--danger)"
-              strokeWidth={0.8}
-            />
-            <text
-              x={7}
-              y={13}
-              fill="var(--danger)"
-              fontSize={9.5}
-              fontFamily="var(--font-mono)"
-              fontWeight={600}
-            >
-              P(X &gt; {dist.tailAbove}) = {(dist.tailProbability * 100).toFixed(2)}%
-            </text>
-          </g>
-        )}
+        {dist.tailAbove !== undefined && dist.tailProbability !== undefined && (() => {
+          const badgeText = `P(X > ${dist.tailAbove}) = ${(dist.tailProbability * 100).toFixed(2)}%`;
+          const badgeW = computeBadgeWidth(badgeText);
+          return (
+            <g transform={`translate(${PAD.left + PLOT_W - badgeW - 4}, ${PAD.top + 4})`}>
+              <rect
+                x={0}
+                y={0}
+                width={badgeW}
+                height={19}
+                rx={5}
+                fill="var(--danger-soft)"
+                stroke="var(--danger)"
+                strokeWidth={0.8}
+              />
+              <text
+                x={7}
+                y={13}
+                fill="var(--danger)"
+                fontSize={9.5}
+                fontFamily="var(--font-mono)"
+                fontWeight={600}
+              >
+                {badgeText}
+              </text>
+            </g>
+          );
+        })()}
       </g>
     );
   }
@@ -1390,12 +1411,30 @@ function renderBarPlot(
         strokeWidth={1.1}
       />
 
+      {minV < 0 && maxV > 0 && (
+        <line
+          x1={PAD.left}
+          y1={zeroY}
+          x2={PAD.left + PLOT_W}
+          y2={zeroY}
+          stroke="var(--border-strong)"
+          strokeWidth={1}
+          opacity={0.75}
+        />
+      )}
+
       {bars.map((b, i) => {
         const cx = PAD.left + slotW * (i + 0.5);
         const topY = b.value >= 0 ? toY(b.value) : zeroY;
         const h = Math.abs(toY(b.value) - zeroY);
+        const labelFontSize = bars.length > 8 ? 8.5 : 9.5;
+        const maxLabelChars = Math.max(3, Math.floor((slotW - 4) / (labelFontSize * 0.6)));
+        const shortLabel =
+          b.label.length > maxLabelChars ? `${b.label.slice(0, maxLabelChars - 1)}…` : b.label;
+        const valLabelY = b.value >= 0 ? topY - 4 : toY(b.value) + 11;
         return (
           <g key={b.label}>
+            <title>{`${b.label}: ${fmtTick(b.value)}`}</title>
             <rect
               x={cx - barW / 2}
               y={topY}
@@ -1407,7 +1446,7 @@ function renderBarPlot(
             />
             <text
               x={cx}
-              y={topY - 4}
+              y={valLabelY}
               textAnchor="middle"
               fill="var(--text-secondary)"
               fontSize={9}
@@ -1420,10 +1459,10 @@ function renderBarPlot(
               y={PAD.top + PLOT_H + 14}
               textAnchor="middle"
               fill="var(--text-muted)"
-              fontSize={9.5}
+              fontSize={labelFontSize}
               fontFamily="var(--font-sans)"
             >
-              {b.label.length > 9 ? `${b.label.slice(0, 8)}…` : b.label}
+              {shortLabel}
             </text>
           </g>
         );

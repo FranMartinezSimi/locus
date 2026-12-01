@@ -5,8 +5,10 @@ import {
   Circle,
   Diamond,
   Download,
+  FilePlus2,
   FileText,
   Filter,
+  HelpCircle,
   Layers,
   MousePointer2,
   PanelLeft,
@@ -71,6 +73,17 @@ const THEME_OPTIONS: readonly {
   { id: 'dark', label: 'Oscuro', swatch: '#1F2229' },
 ];
 
+const KEYBOARD_SHORTCUTS: readonly { readonly label: string; readonly keys: string }[] = [
+  { label: 'Mover lienzo', keys: 'Space + arrastre' },
+  { label: 'Zoom en cursor', keys: '⌘ + rueda' },
+  { label: 'Herramientas', keys: 'V / P / A / E' },
+  { label: 'Duplicar nodo', keys: '⌘D' },
+  { label: 'Pegar datos', keys: '⌘V' },
+  { label: 'Guardar pizarra', keys: '⌘S' },
+  { label: 'Ajustar todo', keys: '⇧1' },
+  { label: 'Deshacer / Rehacer', keys: '⌘Z / ⇧⌘Z' },
+];
+
 function sanitizeFilename(title: string): string {
   const cleaned = title
     .trim()
@@ -87,6 +100,7 @@ export function TopBar() {
   const activeTool = useBoardStore((s) => s.activeTool);
   const inspectorOpen = useBoardStore((s) => s.inspectorOpen);
   const camera = useBoardStore((s) => s.camera);
+  const saveStatus = useBoardStore((s) => s.saveStatus);
   const pastLen = useBoardStore((s) => s.past.length);
   const futureLen = useBoardStore((s) => s.future.length);
 
@@ -94,7 +108,7 @@ export function TopBar() {
   const setTheme = useBoardStore((s) => s.setTheme);
   const setActiveTool = useBoardStore((s) => s.setActiveTool);
   const toggleInspector = useBoardStore((s) => s.toggleInspector);
-  const setCamera = useBoardStore((s) => s.setCamera);
+  const fitToView = useBoardStore((s) => s.fitToView);
   const addNode = useBoardStore((s) => s.addNode);
   const addShapeNode = useBoardStore((s) => s.addShapeNode);
   const undo = useBoardStore((s) => s.undo);
@@ -103,7 +117,7 @@ export function TopBar() {
   const importDocument = useBoardStore((s) => s.importDocument);
   const exportDocument = useBoardStore((s) => s.exportDocument);
 
-  const [openMenu, setOpenMenu] = useState<'node' | 'shapes' | 'demos' | null>(null);
+  const [openMenu, setOpenMenu] = useState<'node' | 'shapes' | 'demos' | 'shortcuts' | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const menuHostRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -152,8 +166,11 @@ export function TopBar() {
     setOpenMenu(null);
   };
 
-  const handleResetZoom = () => {
-    setCamera({ x: 0, y: 0, zoom: 1 });
+  const handleFitToView = () => {
+    const sidebarW = inspectorOpen ? 240 : 0;
+    const vw = Math.max(400, window.innerWidth - sidebarW);
+    const vh = Math.max(300, window.innerHeight - 46);
+    fitToView(vw, vh);
   };
 
   const handleExport = () => {
@@ -187,6 +204,8 @@ export function TopBar() {
   };
 
   const zoomPercent = Math.round(camera.zoom * 100);
+  const blankDemo = DEMO_BOARDS.find((d) => d.id === 'blank');
+  const showcaseDemos = DEMO_BOARDS.filter((d) => d.id !== 'blank');
 
   return (
     <header
@@ -195,7 +214,7 @@ export function TopBar() {
       data-tauri-drag-region
       style={{ paddingLeft: tauriDesktop ? 78 : 16 }}
     >
-      {/* Left: Inspector toggle + editable title */}
+      {/* Left: Inspector toggle + editable title + subtle save status */}
       <div className="pv-topbar-group">
         <button
           type="button"
@@ -220,9 +239,24 @@ export function TopBar() {
           aria-label="Título de la pizarra"
           spellCheck={false}
         />
+
+        <span
+          className={`pv-save-status${saveStatus === 'error' ? ' is-error' : saveStatus === 'saving' ? ' is-saving' : ''}`}
+          aria-live="polite"
+          title="Estado de guardado automático"
+        >
+          <span className="pv-save-dot" aria-hidden="true" />
+          <span>
+            {saveStatus === 'saving'
+              ? 'Guardando…'
+              : saveStatus === 'error'
+                ? 'Error'
+                : 'Guardado'}
+          </span>
+        </span>
       </div>
 
-      {/* Center: Segmented tools + Add Node menu */}
+      {/* Center: Segmented tools + Shapes + Add Node menu */}
       <div className="pv-topbar-center">
         <div className="pv-segmented" role="group" aria-label="Herramientas">
           {TOOLS.map((tool) => {
@@ -323,7 +357,7 @@ export function TopBar() {
         </div>
       </div>
 
-      {/* Right: Demos, Undo/Redo, Zoom, Import/Export, 3 Theme Dots */}
+      {/* Right: Demos, Undo/Redo, Zoom, Import/Export, Shortcuts, 3 Theme Dots */}
       <div className="pv-topbar-group">
         <div className="pv-popover-anchor">
           <button
@@ -338,8 +372,32 @@ export function TopBar() {
           </button>
 
           {openMenu === 'demos' && (
-            <div className="pv-popover align-right" style={{ minWidth: 270 }} role="menu">
-              {DEMO_BOARDS.map((demo) => (
+            <div className="pv-popover align-right" style={{ minWidth: 276 }} role="menu">
+              {blankDemo && (
+                <>
+                  <button
+                    type="button"
+                    className="pv-menu-item"
+                    role="menuitem"
+                    onClick={() => {
+                      loadDemo(blankDemo.id);
+                      setOpenMenu(null);
+                    }}
+                  >
+                    <FilePlus2
+                      size={15}
+                      style={{ marginTop: 2, color: 'var(--accent)', flexShrink: 0 }}
+                    />
+                    <div>
+                      <div className="pv-menu-item-title">Nueva pizarra en blanco</div>
+                      <div className="pv-menu-item-sub">{blankDemo.subtitle}</div>
+                    </div>
+                  </button>
+                  <div className="pv-menu-divider" role="separator" />
+                </>
+              )}
+
+              {showcaseDemos.map((demo) => (
                 <button
                   key={demo.id}
                   type="button"
@@ -387,8 +445,8 @@ export function TopBar() {
         <button
           type="button"
           className="pv-zoom-pill"
-          onClick={handleResetZoom}
-          title="Restablecer vista al 100%"
+          onClick={handleFitToView}
+          title="Ajustar todo a la vista (⇧1)"
         >
           {zoomPercent}%
         </button>
@@ -422,6 +480,31 @@ export function TopBar() {
         >
           <Download size={14} />
         </button>
+
+        <div className="pv-popover-anchor">
+          <button
+            type="button"
+            className={`pv-icon-btn is-square${openMenu === 'shortcuts' ? ' is-active' : ''}`}
+            onClick={() => setOpenMenu((m) => (m === 'shortcuts' ? null : 'shortcuts'))}
+            title="Atajos de teclado"
+            aria-label="Atajos de teclado"
+            aria-expanded={openMenu === 'shortcuts'}
+          >
+            <HelpCircle size={14} />
+          </button>
+
+          {openMenu === 'shortcuts' && (
+            <div className="pv-popover align-right pv-shortcuts-popover" role="dialog" aria-label="Atajos de teclado">
+              <div className="pv-shortcuts-title">Atajos de teclado</div>
+              {KEYBOARD_SHORTCUTS.map((sc) => (
+                <div key={sc.label} className="pv-shortcut-row">
+                  <span>{sc.label}</span>
+                  <kbd className="pv-kbd">{sc.keys}</kbd>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
 
         <span className="pv-divider-v" aria-hidden="true" />
 

@@ -41,6 +41,8 @@ export function App() {
               future: [],
               selectedNodeId: null,
               selectedStrokeId: null,
+              selectedEdgeId: null,
+              saveStatus: 'saved',
             });
             return;
           }
@@ -66,6 +68,7 @@ export function App() {
 
     let timer: ReturnType<typeof setTimeout> | null = null;
     let lastDoc = useBoardStore.getState().doc;
+    let saveSeq = 0;
 
     const unsubscribe = useBoardStore.subscribe((state) => {
       if (state.doc === lastDoc) {
@@ -75,12 +78,23 @@ export function App() {
       if (timer !== null) {
         clearTimeout(timer);
       }
+      saveSeq += 1;
+      const seq = saveSeq;
       const docToSave = state.doc;
+      useBoardStore.getState().setSaveStatus('saving');
       timer = setTimeout(() => {
         timer = null;
-        void saveBoardToSqlite(docToSave).catch(() => {
-          // Ignore SQLite persistence failures silently.
-        });
+        void saveBoardToSqlite(docToSave)
+          .then(() => {
+            if (saveSeq === seq) {
+              useBoardStore.getState().setSaveStatus('saved');
+            }
+          })
+          .catch(() => {
+            if (saveSeq === seq) {
+              useBoardStore.getState().setSaveStatus('error');
+            }
+          });
       }, SQLITE_AUTOSAVE_DEBOUNCE_MS);
     });
 

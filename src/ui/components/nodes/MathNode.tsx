@@ -8,8 +8,12 @@ import { NodeShell } from './NodeShell';
 export interface MathNodeProps {
   readonly node: MathNodeData;
   readonly selected: boolean;
-  readonly onStartConnect: (fromNodeId: string, e: React.PointerEvent) => void;
-  readonly onEndConnect: (toNodeId: string) => void;
+  readonly onStartConnect: (
+    fromNodeId: string,
+    e: React.PointerEvent,
+    portSide?: 'in' | 'out',
+  ) => void;
+  readonly onEndConnect: (toNodeId: string, portSide?: 'in' | 'out') => void;
 }
 
 interface ParsedScalarAssignment {
@@ -124,6 +128,7 @@ export function MathNode({
   onEndConnect,
 }: MathNodeProps): React.JSX.Element {
   const updateNode = useBoardStore((s) => s.updateNode);
+  const commitPendingHistory = useBoardStore((s) => s.commitPendingHistory);
   const connectNodes = useBoardStore((s) => s.connectNodes);
   const allNodes = useBoardStore((s) => s.doc.nodes);
   const edges = useBoardStore((s) => s.doc.edges);
@@ -249,16 +254,22 @@ export function MathNode({
   };
 
   const handleSliderValueChange = (lineIndex: number, varName: string, nextVal: number): void => {
-    updateNode(node.id, (n) => {
-      if (n.type !== 'math') {
-        return n;
-      }
-      return {
-        ...n,
-        expressions: updateLineValue(n.expressions, lineIndex, varName, nextVal),
-      };
-    });
+    updateNode(
+      node.id,
+      (n) => {
+        if (n.type !== 'math') {
+          return n;
+        }
+        return {
+          ...n,
+          expressions: updateLineValue(n.expressions, lineIndex, varName, nextVal),
+        };
+      },
+      false,
+    );
   };
+
+  const showPresets = selected || node.expressions.trim().length === 0;
 
   return (
     <NodeShell
@@ -285,159 +296,163 @@ export function MathNode({
       }
     >
       {/* Data Column Picker & Pre-made Formula Chips */}
-      <div
-        onPointerDown={(e) => e.stopPropagation()}
-        style={{
-          padding: '7px 10px',
-          borderBottom: '1px solid var(--border-subtle)',
-          background: 'var(--bg-subtle)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 6,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          <Database size={11} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
-          {upstreamCols.length > 0 ? (
-            <>
-              <span style={{ fontSize: 10.5, color: 'var(--text-secondary)', fontWeight: 500 }}>
-                Columna:
-              </span>
-              <select
-                aria-label="Columna de datos para fórmulas"
-                value={activeCol}
-                onChange={(e) => setPickedCol(e.target.value)}
-                style={{
-                  fontSize: 11,
-                  fontFamily: 'var(--font-mono)',
-                  padding: '2px 6px',
-                  borderRadius: 6,
-                  border: '1px solid var(--border-strong)',
-                  background: 'var(--bg-card)',
-                  color: 'var(--text-primary)',
-                  outline: 'none',
-                  cursor: 'pointer',
-                }}
-              >
-                {upstreamCols.map((opt) => (
-                  <option key={opt.refExpr} value={opt.refExpr}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </>
-          ) : (
-            <>
-              <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
-                Sin dataset conectado (matemática pura)
-              </span>
-              {availableDatasets.map((ds) => (
-                <button
-                  key={ds.id}
-                  type="button"
-                  onClick={() => connectNodes(ds.id, node.id)}
+      {(upstreamCols.length > 0 || showPresets) && (
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          style={{
+            padding: '7px 10px',
+            borderBottom: '1px solid var(--border-subtle)',
+            background: 'var(--bg-subtle)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <Database size={11} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+            {upstreamCols.length > 0 ? (
+              <>
+                <span style={{ fontSize: 10.5, color: 'var(--text-secondary)', fontWeight: 500 }}>
+                  Columna:
+                </span>
+                <select
+                  aria-label="Columna de datos para fórmulas"
+                  value={activeCol}
+                  onChange={(e) => setPickedCol(e.target.value)}
                   style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 3,
-                    fontSize: 10.5,
+                    fontSize: 11,
                     fontFamily: 'var(--font-mono)',
-                    padding: '1.5px 6px',
-                    borderRadius: 999,
-                    border: '1px solid var(--accent)',
-                    background: 'var(--bg-pill-accent)',
-                    color: 'var(--accent)',
+                    padding: '2px 6px',
+                    borderRadius: 6,
+                    border: '1px solid var(--border-strong)',
+                    background: 'var(--bg-card)',
+                    color: 'var(--text-primary)',
+                    outline: 'none',
                     cursor: 'pointer',
                   }}
                 >
-                  <Link2 size={10} />
-                  {ds.title}
-                </button>
-              ))}
-            </>
-          )}
-        </div>
+                  {upstreamCols.map((opt) => (
+                    <option key={opt.refExpr} value={opt.refExpr}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </>
+            ) : (
+              <>
+                <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
+                  Sin dataset conectado (matemática pura)
+                </span>
+                {availableDatasets.map((ds) => (
+                  <button
+                    key={ds.id}
+                    type="button"
+                    onClick={() => connectNodes(ds.id, node.id)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 3,
+                      fontSize: 10.5,
+                      fontFamily: 'var(--font-mono)',
+                      padding: '1.5px 6px',
+                      borderRadius: 999,
+                      border: '1px solid var(--accent)',
+                      background: 'var(--bg-pill-accent)',
+                      color: 'var(--accent)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Link2 size={10} />
+                    {ds.title}
+                  </button>
+                ))}
+              </>
+            )}
+          </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
-          <Sparkles size={11} style={{ color: 'var(--text-muted)', marginRight: 1, flexShrink: 0 }} />
-          {upstreamCols.length > 0 && activeCol ? (
-            <>
-              {(
-                [
-                  { label: '+ Promedio', base: 'prom', rhs: `mean(${activeCol})` },
-                  { label: '+ Mínima', base: 'minimo', rhs: `min(${activeCol})` },
-                  { label: '+ Máxima', base: 'maximo', rhs: `max(${activeCol})` },
-                  { label: '+ Mediana', base: 'med', rhs: `median(${activeCol})` },
-                  { label: '+ Desv. s', base: 's', rhs: `std(${activeCol})` },
-                  { label: '+ Z-Score', base: 'z', rhs: `zscore(${activeCol})` },
-                ] as const
-              ).map((preset) => (
-                <button
-                  key={preset.label}
-                  type="button"
-                  onClick={() => appendExpressionLine(preset.base, preset.rhs)}
-                  style={{
-                    fontSize: 10.5,
-                    padding: '2px 7px',
-                    borderRadius: 999,
-                    border: '1px solid var(--border-subtle)',
-                    background: 'var(--bg-card)',
-                    color: 'var(--text-secondary)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {preset.label}
-                </button>
-              ))}
-              {secondCol && (
-                <button
-                  type="button"
-                  onClick={() => appendExpressionLine('reg', `ols(${secondCol}, ${activeCol})`)}
-                  style={{
-                    fontSize: 10.5,
-                    padding: '2px 7px',
-                    borderRadius: 999,
-                    border: '1px solid var(--accent)',
-                    background: 'var(--bg-pill-accent)',
-                    color: 'var(--accent)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  + Regresión
-                </button>
+          {showPresets && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
+              <Sparkles size={11} style={{ color: 'var(--text-muted)', marginRight: 1, flexShrink: 0 }} />
+              {upstreamCols.length > 0 && activeCol ? (
+                <>
+                  {(
+                    [
+                      { label: '+ Promedio', base: 'prom', rhs: `mean(${activeCol})` },
+                      { label: '+ Mínima', base: 'minimo', rhs: `min(${activeCol})` },
+                      { label: '+ Máxima', base: 'maximo', rhs: `max(${activeCol})` },
+                      { label: '+ Mediana', base: 'med', rhs: `median(${activeCol})` },
+                      { label: '+ Desv. s', base: 's', rhs: `std(${activeCol})` },
+                      { label: '+ Z-Score', base: 'z', rhs: `zscore(${activeCol})` },
+                    ] as const
+                  ).map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => appendExpressionLine(preset.base, preset.rhs)}
+                      style={{
+                        fontSize: 10.5,
+                        padding: '2px 7px',
+                        borderRadius: 999,
+                        border: '1px solid var(--border-subtle)',
+                        background: 'var(--bg-card)',
+                        color: 'var(--text-secondary)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                  {secondCol && (
+                    <button
+                      type="button"
+                      onClick={() => appendExpressionLine('reg', `ols(${secondCol}, ${activeCol})`)}
+                      style={{
+                        fontSize: 10.5,
+                        padding: '2px 7px',
+                        borderRadius: 999,
+                        border: '1px solid var(--accent)',
+                        background: 'var(--bg-pill-accent)',
+                        color: 'var(--accent)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      + Regresión
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  {(
+                    [
+                      { label: '+ f(x)', snippet: 'a = 1\nf(x) = a * x^2 + 1' },
+                      { label: '+ Derivada', snippet: "df(x) = f'(x)" },
+                      { label: '+ Integral', snippet: 'area = integral(f, 0, 4)' },
+                      { label: '+ Normal', snippet: 'dist = normal(0, 1, 1.5)' },
+                    ] as const
+                  ).map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => appendRawSnippet(preset.snippet)}
+                      style={{
+                        fontSize: 10.5,
+                        padding: '2px 7px',
+                        borderRadius: 999,
+                        border: '1px solid var(--border-subtle)',
+                        background: 'var(--bg-card)',
+                        color: 'var(--text-secondary)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </>
               )}
-            </>
-          ) : (
-            <>
-              {(
-                [
-                  { label: '+ f(x)', snippet: 'a = 1\nf(x) = a * x^2 + 1' },
-                  { label: '+ Derivada', snippet: "df(x) = f'(x)" },
-                  { label: '+ Integral', snippet: 'area = integral(f, 0, 4)' },
-                  { label: '+ Normal', snippet: 'dist = normal(0, 1, 1.5)' },
-                ] as const
-              ).map((preset) => (
-                <button
-                  key={preset.label}
-                  type="button"
-                  onClick={() => appendRawSnippet(preset.snippet)}
-                  style={{
-                    fontSize: 10.5,
-                    padding: '2px 7px',
-                    borderRadius: 999,
-                    border: '1px solid var(--border-subtle)',
-                    background: 'var(--bg-card)',
-                    color: 'var(--text-secondary)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {preset.label}
-                </button>
-              ))}
-            </>
+            </div>
           )}
         </div>
-      </div>
+      )}
 
       {/* Expression Editor */}
       <div
@@ -597,6 +612,9 @@ export function MathNode({
                   step={safeStep}
                   value={value}
                   onChange={(e) => handleSliderValueChange(lineIndex, varName, Number(e.target.value))}
+                  onPointerUp={() => commitPendingHistory()}
+                  onBlur={() => commitPendingHistory()}
+                  onKeyUp={() => commitPendingHistory()}
                   style={{
                     width: '100%',
                     accentColor: 'var(--accent)',
@@ -707,9 +725,10 @@ export function MathNode({
 }
 
 const sliderBoundInputStyle: React.CSSProperties = {
-  width: 38,
+  width: 44,
   fontSize: 10,
   fontFamily: 'var(--font-mono)',
+  fontVariantNumeric: 'tabular-nums',
   padding: '1px 3px',
   borderRadius: 4,
   border: '1px solid var(--border-subtle)',

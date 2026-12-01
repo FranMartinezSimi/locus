@@ -6,8 +6,12 @@ import { useBoardStore } from '../../../state/boardStore';
 export interface NodeShellProps {
   readonly node: BoardNode;
   readonly selected: boolean;
-  readonly onStartConnect: (fromNodeId: string, e: React.PointerEvent) => void;
-  readonly onEndConnect: (toNodeId: string) => void;
+  readonly onStartConnect: (
+    fromNodeId: string,
+    e: React.PointerEvent,
+    portSide?: 'in' | 'out',
+  ) => void;
+  readonly onEndConnect: (toNodeId: string, portSide?: 'in' | 'out') => void;
   readonly icon: React.ReactNode;
   readonly headerExtra?: React.ReactNode;
   readonly children: React.ReactNode;
@@ -24,6 +28,20 @@ interface DragOrigin {
   lastY: number;
 }
 
+interface ResizeOrigin {
+  readonly pointerId: number;
+  readonly startClientX: number;
+  readonly startClientY: number;
+  readonly startW: number;
+  readonly startH: number | undefined;
+  moved: boolean;
+  lastW: number;
+  lastH: number | undefined;
+}
+
+const MIN_RESIZE_W = 240;
+const MIN_RESIZE_H = 180;
+
 const HAS_INPUT_PORT = new Set<BoardNode['type']>(['transform', 'math', 'plot']);
 const HAS_OUTPUT_PORT = new Set<BoardNode['type']>(['dataset', 'transform', 'math']);
 
@@ -38,6 +56,7 @@ export function NodeShell({
 }: NodeShellProps): React.JSX.Element {
   const selectNode = useBoardStore((s) => s.selectNode);
   const moveNode = useBoardStore((s) => s.moveNode);
+  const resizeNode = useBoardStore((s) => s.resizeNode);
   const updateNode = useBoardStore((s) => s.updateNode);
   const deleteNode = useBoardStore((s) => s.deleteNode);
   const evalResult = useBoardStore((s) => s.evaluation.results[node.id]);
@@ -46,8 +65,10 @@ export function NodeShell({
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(node.title);
   const [portHover, setPortHover] = useState<'in' | 'out' | null>(null);
+  const [resizing, setResizing] = useState(false);
 
   const dragRef = useRef<DragOrigin | null>(null);
+  const resizeRef = useRef<ResizeOrigin | null>(null);
   const titleInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -136,6 +157,63 @@ export function NodeShell({
     }
   };
 
+  const handleResizePointerDown = (e: React.PointerEvent<HTMLDivElement>): void => {
+    if (e.button !== 0) {
+      return;
+    }
+    e.stopPropagation();
+    selectNode(node.id);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setResizing(true);
+    resizeRef.current = {
+      pointerId: e.pointerId,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      startW: node.width,
+      startH: node.height,
+      moved: false,
+      lastW: node.width,
+      lastH: node.height,
+    };
+  };
+
+  const handleResizePointerMove = (e: React.PointerEvent<HTMLDivElement>): void => {
+    const r = resizeRef.current;
+    if (!r || r.pointerId !== e.pointerId) {
+      return;
+    }
+    e.stopPropagation();
+    const zoom = useBoardStore.getState().camera.zoom || 1;
+    const dx = (e.clientX - r.startClientX) / zoom;
+    const dy = (e.clientY - r.startClientY) / zoom;
+    if (!r.moved && Math.hypot(dx, dy) < 2) {
+      return;
+    }
+    r.moved = true;
+    const nextW = Math.max(MIN_RESIZE_W, Math.round(r.startW + dx));
+    const nextH =
+      r.startH !== undefined ? Math.max(MIN_RESIZE_H, Math.round(r.startH + dy)) : undefined;
+    r.lastW = nextW;
+    r.lastH = nextH;
+    resizeNode(node.id, nextW, nextH, false);
+  };
+
+  const finishResize = (e: React.PointerEvent<HTMLDivElement>): void => {
+    const r = resizeRef.current;
+    if (!r || r.pointerId !== e.pointerId) {
+      return;
+    }
+    e.stopPropagation();
+    resizeRef.current = null;
+    setResizing(false);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    if (r.moved) {
+      resizeNode(node.id, r.lastW, r.lastH, true);
+    }
+  };
+
   return (
     <div
       data-node-id={node.id}
@@ -152,12 +230,12 @@ export function NodeShell({
         borderRadius: 12,
         background: 'var(--bg-card)',
         border: selected
-          ? '1.5px solid var(--accent)'
+          ? '1px solid var(--accent)'
           : hasError
             ? '1px solid var(--danger)'
             : '1px solid var(--border-subtle)',
         boxShadow: selected
-          ? '0 0 0 3px var(--accent-soft), var(--shadow-card)'
+          ? '0 0 0 1px var(--accent), 0 0 0 4px var(--accent-soft), var(--shadow-card)'
           : 'var(--shadow-card)',
         color: 'var(--text-primary)',
         fontFamily: 'var(--font-sans)',
@@ -166,62 +244,98 @@ export function NodeShell({
         boxSizing: 'border-box',
       }}
     >
-      {/* Input Port */}
+      {/* Input Port (22x22 hitbox with 11px dot) */}
       {hasInput && (
         <div
           data-port="input"
           data-node-id={node.id}
-          title="Conectar entrada aquí"
+          title="Arrastra o suelta aquí para conectar entrada"
           onPointerEnter={() => setPortHover('in')}
           onPointerLeave={() => setPortHover(null)}
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            onStartConnect(node.id, e, 'in');
+          }}
           onPointerUp={(e) => {
             e.stopPropagation();
-            onEndConnect(node.id);
+            onEndConnect(node.id, 'in');
           }}
           style={{
             position: 'absolute',
-            left: -7,
+            left: -11,
             top: '50%',
-            transform: `translateY(-50%) scale(${portHover === 'in' ? 1.3 : 1})`,
-            width: 12,
-            height: 12,
-            borderRadius: '50%',
-            background: portHover === 'in' ? 'var(--accent)' : 'var(--bg-card)',
-            border: `2px solid ${portHover === 'in' ? 'var(--accent)' : 'var(--border-strong)'}`,
+            transform: 'translateY(-50%)',
+            width: 22,
+            height: 22,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
             cursor: 'crosshair',
-            zIndex: 4,
-            transition: 'transform 100ms ease, background 100ms ease, border-color 100ms ease',
+            zIndex: 5,
           }}
-        />
+        >
+          <span
+            style={{
+              width: 11,
+              height: 11,
+              borderRadius: '50%',
+              boxSizing: 'border-box',
+              background: portHover === 'in' ? 'var(--accent)' : 'var(--bg-card)',
+              border: `2px solid ${portHover === 'in' ? 'var(--accent)' : 'var(--border-strong)'}`,
+              transform: `scale(${portHover === 'in' ? 1.25 : 1})`,
+              boxShadow: portHover === 'in' ? '0 0 0 4px var(--accent-soft)' : 'none',
+              transition: 'transform 110ms ease, background 110ms ease, border-color 110ms ease, box-shadow 110ms ease',
+              pointerEvents: 'none',
+            }}
+          />
+        </div>
       )}
 
-      {/* Output Port */}
+      {/* Output Port (22x22 hitbox with 11px dot) */}
       {hasOutput && (
         <div
           data-port="output"
           data-node-id={node.id}
-          title="Arrastra para conectar salida"
+          title="Arrastra o suelta aquí para conectar salida"
           onPointerEnter={() => setPortHover('out')}
           onPointerLeave={() => setPortHover(null)}
           onPointerDown={(e) => {
             e.stopPropagation();
-            onStartConnect(node.id, e);
+            onStartConnect(node.id, e, 'out');
+          }}
+          onPointerUp={(e) => {
+            e.stopPropagation();
+            onEndConnect(node.id, 'out');
           }}
           style={{
             position: 'absolute',
-            right: -7,
+            right: -11,
             top: '50%',
-            transform: `translateY(-50%) scale(${portHover === 'out' ? 1.3 : 1})`,
-            width: 12,
-            height: 12,
-            borderRadius: '50%',
-            background: portHover === 'out' ? 'var(--accent)' : 'var(--bg-card)',
-            border: `2px solid ${portHover === 'out' ? 'var(--accent)' : 'var(--accent)'}`,
+            transform: 'translateY(-50%)',
+            width: 22,
+            height: 22,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
             cursor: 'crosshair',
-            zIndex: 4,
-            transition: 'transform 100ms ease, background 100ms ease',
+            zIndex: 5,
           }}
-        />
+        >
+          <span
+            style={{
+              width: 11,
+              height: 11,
+              borderRadius: '50%',
+              boxSizing: 'border-box',
+              background: portHover === 'out' ? 'var(--accent)' : 'var(--bg-card)',
+              border: '2px solid var(--accent)',
+              transform: `scale(${portHover === 'out' ? 1.25 : 1})`,
+              boxShadow: portHover === 'out' ? '0 0 0 4px var(--accent-soft)' : 'none',
+              transition: 'transform 110ms ease, background 110ms ease, box-shadow 110ms ease',
+              pointerEvents: 'none',
+            }}
+          />
+        </div>
       )}
 
       {/* Header */}
@@ -375,6 +489,52 @@ export function NodeShell({
 
       {/* Body */}
       <div>{children}</div>
+
+      {/* Bottom-right discrete resize handle */}
+      <div
+        title="Arrastra para redimensionar"
+        onPointerDown={handleResizePointerDown}
+        onPointerMove={handleResizePointerMove}
+        onPointerUp={finishResize}
+        onPointerCancel={finishResize}
+        style={{
+          position: 'absolute',
+          right: 2,
+          bottom: 2,
+          width: 16,
+          height: 16,
+          display: 'flex',
+          alignItems: 'flex-end',
+          justifyContent: 'flex-end',
+          padding: 3,
+          boxSizing: 'border-box',
+          cursor: node.height !== undefined ? 'nwse-resize' : 'ew-resize',
+          opacity: hovered || selected || resizing ? 0.8 : 0,
+          transition: 'opacity 120ms ease',
+          zIndex: 4,
+        }}
+      >
+        <svg width={9} height={9} viewBox="0 0 9 9" style={{ pointerEvents: 'none' }}>
+          <line
+            x1={2}
+            y1={8}
+            x2={8}
+            y2={2}
+            stroke="var(--text-muted)"
+            strokeWidth={1.25}
+            strokeLinecap="round"
+          />
+          <line
+            x1={5.5}
+            y1={8}
+            x2={8}
+            y2={5.5}
+            stroke="var(--text-muted)"
+            strokeWidth={1.25}
+            strokeLinecap="round"
+          />
+        </svg>
+      </div>
     </div>
   );
 }

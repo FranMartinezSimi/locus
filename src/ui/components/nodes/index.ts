@@ -12,8 +12,8 @@ export type NodeId = string;
 export interface NodeRendererProps {
   node: BoardNode;
   selected: boolean;
-  onStartConnect: (fromNodeId: NodeId, e: React.PointerEvent) => void;
-  onEndConnect: (toNodeId: NodeId) => void;
+  onStartConnect: (fromNodeId: NodeId, e: React.PointerEvent, portSide?: 'in' | 'out') => void;
+  onEndConnect: (toNodeId: NodeId, portSide?: 'in' | 'out') => void;
 }
 
 export function NodeRenderer(props: NodeRendererProps): React.JSX.Element {
@@ -70,3 +70,4 @@ export { TransformNode } from './TransformNode';
 export { MathNode } from './MathNode';
 export { PlotNode } from './PlotNode';
 export { NoteNode } from './NoteNode';
+export { ShapeNode } from './ShapeNode';

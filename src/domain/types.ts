@@ -4,11 +4,11 @@
 
 export type ThemeId = 'white' | 'cream' | 'dark';
 
-export type ToolMode = 'select' | 'pen' | 'arrow';
+export type ToolMode = 'select' | 'pen' | 'arrow' | 'eraser';
 
 export type InkMode = 'smooth' | 'autoshape' | 'highlighter';
 
-export type InkColor = '#27272A' | '#2563EB' | '#DC2626' | '#D97706';
+export type InkColor = '#27272A' | '#E4E4E7' | '#2563EB' | '#DC2626' | '#D97706';
 
 export type InkWidth = 2 | 4 | 7;
 

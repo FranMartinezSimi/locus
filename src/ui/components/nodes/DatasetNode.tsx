@@ -1,5 +1,5 @@
-import React, { useMemo, useRef } from 'react';
-import { Database, Upload } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Database, Pencil, Upload } from 'lucide-react';
 import type { DataColumn, DatasetNodeData, SamplingConfig } from '../../../domain/types';
 import { computeColumnStats, getColumnByName, getNumericColumns } from '../../../core/data';
 import { useBoardStore } from '../../../state/boardStore';
@@ -8,8 +8,12 @@ import { NodeShell } from './NodeShell';
 export interface DatasetNodeProps {
   readonly node: DatasetNodeData;
   readonly selected: boolean;
-  readonly onStartConnect: (fromNodeId: string, e: React.PointerEvent) => void;
-  readonly onEndConnect: (toNodeId: string) => void;
+  readonly onStartConnect: (
+    fromNodeId: string,
+    e: React.PointerEvent,
+    portSide?: 'in' | 'out',
+  ) => void;
+  readonly onEndConnect: (toNodeId: string, portSide?: 'in' | 'out') => void;
 }
 
 const MAX_PREVIEW_ROWS = 30;
@@ -51,6 +55,18 @@ function detectFormatFromName(fileName: string): 'csv' | 'tsv' | 'json' {
   return 'csv';
 }
 
+function detectFormatFromText(text: string): 'csv' | 'tsv' | 'json' {
+  const trimmed = text.trim();
+  if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+    return 'json';
+  }
+  const firstLine = trimmed.split(/\r?\n/, 1)[0] ?? '';
+  if (firstLine.includes('\t')) {
+    return 'tsv';
+  }
+  return 'csv';
+}
+
 export function DatasetNode({
   node,
   selected,
@@ -60,6 +76,37 @@ export function DatasetNode({
   const updateNode = useBoardStore((s) => s.updateNode);
   const evalResult = useBoardStore((s) => s.evaluation.results[node.id]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const rawTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const [editingRaw, setEditingRaw] = useState(false);
+  const [rawDraft, setRawDraft] = useState(node.rawText);
+
+  useEffect(() => {
+    if (!editingRaw) {
+      setRawDraft(node.rawText);
+    }
+  }, [node.rawText, editingRaw]);
+
+  useEffect(() => {
+    if (editingRaw && rawTextareaRef.current) {
+      rawTextareaRef.current.focus();
+    }
+  }, [editingRaw]);
+
+  const applyRawDraft = (): void => {
+    const format = detectFormatFromText(rawDraft);
+    updateNode(node.id, (n) =>
+      n.type === 'dataset'
+        ? {
+            ...n,
+            rawText: rawDraft,
+            format,
+            sampling: { mode: 'all' },
+          }
+        : n,
+    );
+    setEditingRaw(false);
+  };
 
   const table = evalResult?.table;
   const fullTable = evalResult?.fullTable;
@@ -287,7 +334,34 @@ export function DatasetNode({
           </div>
         )}
 
-        <div style={{ marginLeft: 'auto' }}>
+        <div style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          <button
+            type="button"
+            title="Pegar o editar CSV, TSV o JSON directamente"
+            onClick={() => {
+              if (!editingRaw) {
+                setRawDraft(node.rawText);
+              }
+              setEditingRaw((prev) => !prev);
+            }}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+              fontSize: 10.5,
+              fontWeight: editingRaw ? 600 : 500,
+              padding: '2px 7px',
+              borderRadius: 6,
+              border: editingRaw ? '1px solid var(--accent)' : '1px solid var(--border-subtle)',
+              background: editingRaw ? 'var(--bg-pill-accent)' : 'var(--bg-card)',
+              color: editingRaw ? 'var(--accent)' : 'var(--text-secondary)',
+              cursor: 'pointer',
+              fontFamily: 'var(--font-sans)',
+            }}
+          >
+            <Pencil size={10} />
+            Pegar / Editar
+          </button>
           <input
             ref={fileInputRef}
             type="file"
@@ -319,6 +393,99 @@ export function DatasetNode({
           </button>
         </div>
       </div>
+
+      {/* Inline Raw CSV/TSV/JSON Editor */}
+      {editingRaw && (
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          onWheel={(e) => e.stopPropagation()}
+          style={{
+            padding: '8px 10px',
+            borderBottom: '1px solid var(--border-subtle)',
+            background: 'var(--bg-card)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+          }}
+        >
+          <textarea
+            ref={rawTextareaRef}
+            value={rawDraft}
+            rows={7}
+            spellCheck={false}
+            placeholder={'Pega aquí datos en CSV, TSV (Excel/Sheets) o JSON...\nej:\nx,y\n1,2.1\n2,3.9'}
+            onChange={(e) => setRawDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                e.preventDefault();
+                applyRawDraft();
+              } else if (e.key === 'Escape') {
+                e.preventDefault();
+                setRawDraft(node.rawText);
+                setEditingRaw(false);
+              }
+            }}
+            style={{
+              width: '100%',
+              boxSizing: 'border-box',
+              resize: 'vertical',
+              fontFamily: 'var(--font-mono)',
+              fontSize: 11,
+              lineHeight: 1.45,
+              padding: '6px 8px',
+              borderRadius: 7,
+              border: '1px solid var(--accent)',
+              background: 'var(--bg-subtle)',
+              color: 'var(--text-primary)',
+              outline: 'none',
+              userSelect: 'text',
+            }}
+          />
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+            <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+              Auto-detecta CSV, TSV o JSON · ⌘↵ para aplicar
+            </span>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setRawDraft(node.rawText);
+                  setEditingRaw(false);
+                }}
+                style={{
+                  fontSize: 10.5,
+                  padding: '2px 8px',
+                  borderRadius: 6,
+                  border: '1px solid var(--border-subtle)',
+                  background: 'var(--bg-subtle)',
+                  color: 'var(--text-secondary)',
+                  cursor: 'pointer',
+                  fontFamily: 'var(--font-sans)',
+                }}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={applyRawDraft}
+                style={{
+                  fontSize: 10.5,
+                  fontWeight: 600,
+                  padding: '2px 9px',
+                  borderRadius: 6,
+                  border: '1px solid var(--accent)',
+                  background: 'var(--accent)',
+                  color: '#FFFFFF',
+                  cursor: 'pointer',
+                  fontFamily: 'var(--font-sans)',
+                }}
+              >
+                Aplicar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Table Preview */}
       {table && table.columns.length > 0 ? (
@@ -361,7 +528,7 @@ export function DatasetNode({
                         fontWeight: 600,
                         fontSize: 10.5,
                         color: isSel ? 'var(--accent)' : 'var(--text-secondary)',
-                        background: isSel ? 'var(--accent-soft)' : 'var(--bg-subtle)',
+                        background: isSel ? 'var(--bg-pill-accent)' : 'var(--bg-subtle)',
                         borderBottom: '1px solid var(--border-subtle)',
                         cursor: 'pointer',
                         whiteSpace: 'nowrap',
