@@ -1,6 +1,6 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import katex from 'katex';
-import { Sigma, SlidersHorizontal } from 'lucide-react';
+import { Database, Link2, Sigma, SlidersHorizontal, Sparkles } from 'lucide-react';
 import type { ComputedValue, MathLineResult, MathNodeData, MathSliderConfig } from '../../../domain/types';
 import { useBoardStore } from '../../../state/boardStore';
 import { NodeShell } from './NodeShell';
@@ -93,6 +93,30 @@ function updateLineValue(expressions: string, lineIndex: number, varName: string
   return lines.join('\n');
 }
 
+function sanitizeAlias(title: string): string {
+  const base = title.replace(/\.(csv|tsv|json)$/i, '').replace(/[^a-zA-Z0-9_]+/g, '_').replace(/^_+|_+$/g, '');
+  if (!base) return 'datos';
+  return /^[0-9]/.test(base) ? `d_${base}` : base;
+}
+
+function uniqueVarName(expressions: string, base: string): string {
+  const existing = new Set<string>();
+  for (const line of expressions.split(/\r?\n/)) {
+    const m = /^\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*(?:\([^)]*\))?\s*=/.exec(line);
+    if (m) existing.add(m[1]);
+  }
+  if (!existing.has(base)) return base;
+  let idx = 2;
+  while (existing.has(`${base}_${idx}`)) idx += 1;
+  return `${base}_${idx}`;
+}
+
+interface UpstreamColumnOption {
+  readonly refExpr: string;
+  readonly label: string;
+  readonly colName: string;
+}
+
 export function MathNode({
   node,
   selected,
@@ -100,7 +124,77 @@ export function MathNode({
   onEndConnect,
 }: MathNodeProps): React.JSX.Element {
   const updateNode = useBoardStore((s) => s.updateNode);
-  const evalResult = useBoardStore((s) => s.evaluation.results[node.id]);
+  const connectNodes = useBoardStore((s) => s.connectNodes);
+  const allNodes = useBoardStore((s) => s.doc.nodes);
+  const edges = useBoardStore((s) => s.doc.edges);
+  const results = useBoardStore((s) => s.evaluation.results);
+  const evalResult = results[node.id];
+
+  const upstreamCols = useMemo<UpstreamColumnOption[]>(() => {
+    const incoming = edges.filter((e) => e.target === node.id);
+    const rawEntries: { alias: string; colName: string; sourceTitle: string }[] = [];
+    const colCounts = new Map<string, number>();
+
+    for (const edge of incoming) {
+      const table = results[edge.source]?.table;
+      if (!table) continue;
+      const srcNode = allNodes.find((n) => n.id === edge.source);
+      const sourceTitle = srcNode?.title ?? table.name;
+      const alias = sanitizeAlias(sourceTitle);
+      for (const col of table.columns) {
+        if (col.type !== 'number') continue;
+        rawEntries.push({ alias, colName: col.name, sourceTitle });
+        colCounts.set(col.name, (colCounts.get(col.name) ?? 0) + 1);
+      }
+    }
+
+    return rawEntries.map(({ alias, colName, sourceTitle }) => {
+      const duplicated = (colCounts.get(colName) ?? 0) > 1;
+      return {
+        refExpr: duplicated ? `${alias}.${colName}` : colName,
+        label: duplicated ? `${sourceTitle} → ${colName}` : colName,
+        colName,
+      };
+    });
+  }, [edges, node.id, results, allNodes]);
+
+  const availableDatasets = useMemo(() => {
+    const connectedIds = new Set(edges.filter((e) => e.target === node.id).map((e) => e.source));
+    return allNodes.filter(
+      (n) => (n.type === 'dataset' || n.type === 'transform') && !connectedIds.has(n.id),
+    );
+  }, [allNodes, edges, node.id]);
+
+  const [pickedCol, setPickedCol] = useState<string>('');
+  const activeCol = useMemo(() => {
+    if (upstreamCols.length === 0) return '';
+    if (pickedCol && upstreamCols.some((c) => c.refExpr === pickedCol)) return pickedCol;
+    return upstreamCols[upstreamCols.length - 1].refExpr;
+  }, [upstreamCols, pickedCol]);
+
+  const secondCol = useMemo(() => {
+    const other = upstreamCols.find((c) => c.refExpr !== activeCol);
+    return other?.refExpr ?? '';
+  }, [upstreamCols, activeCol]);
+
+  const appendExpressionLine = (varBase: string, rhs: string): void => {
+    updateNode(node.id, (n) => {
+      if (n.type !== 'math') return n;
+      const name = uniqueVarName(n.expressions, varBase);
+      const trimmed = n.expressions.trimEnd();
+      const next = trimmed ? `${trimmed}\n${name} = ${rhs}` : `${name} = ${rhs}`;
+      return { ...n, expressions: next };
+    });
+  };
+
+  const appendRawSnippet = (snippet: string): void => {
+    updateNode(node.id, (n) => {
+      if (n.type !== 'math') return n;
+      const trimmed = n.expressions.trimEnd();
+      const next = trimmed ? `${trimmed}\n${snippet}` : snippet;
+      return { ...n, expressions: next };
+    });
+  };
 
   const scalarAssignments = useMemo(
     () => parseScalarAssignments(node.expressions),
@@ -190,6 +284,161 @@ export function MathNode({
         ) : undefined
       }
     >
+      {/* Data Column Picker & Pre-made Formula Chips */}
+      <div
+        onPointerDown={(e) => e.stopPropagation()}
+        style={{
+          padding: '7px 10px',
+          borderBottom: '1px solid var(--border-subtle)',
+          background: 'var(--bg-subtle)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 6,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+          <Database size={11} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+          {upstreamCols.length > 0 ? (
+            <>
+              <span style={{ fontSize: 10.5, color: 'var(--text-secondary)', fontWeight: 500 }}>
+                Columna:
+              </span>
+              <select
+                aria-label="Columna de datos para fórmulas"
+                value={activeCol}
+                onChange={(e) => setPickedCol(e.target.value)}
+                style={{
+                  fontSize: 11,
+                  fontFamily: 'var(--font-mono)',
+                  padding: '2px 6px',
+                  borderRadius: 6,
+                  border: '1px solid var(--border-strong)',
+                  background: 'var(--bg-card)',
+                  color: 'var(--text-primary)',
+                  outline: 'none',
+                  cursor: 'pointer',
+                }}
+              >
+                {upstreamCols.map((opt) => (
+                  <option key={opt.refExpr} value={opt.refExpr}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </>
+          ) : (
+            <>
+              <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
+                Sin dataset conectado (matemática pura)
+              </span>
+              {availableDatasets.map((ds) => (
+                <button
+                  key={ds.id}
+                  type="button"
+                  onClick={() => connectNodes(ds.id, node.id)}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 3,
+                    fontSize: 10.5,
+                    fontFamily: 'var(--font-mono)',
+                    padding: '1.5px 6px',
+                    borderRadius: 999,
+                    border: '1px solid var(--accent)',
+                    background: 'var(--bg-pill-accent)',
+                    color: 'var(--accent)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Link2 size={10} />
+                  {ds.title}
+                </button>
+              ))}
+            </>
+          )}
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
+          <Sparkles size={11} style={{ color: 'var(--text-muted)', marginRight: 1, flexShrink: 0 }} />
+          {upstreamCols.length > 0 && activeCol ? (
+            <>
+              {(
+                [
+                  { label: '+ Promedio', base: 'prom', rhs: `mean(${activeCol})` },
+                  { label: '+ Mínima', base: 'minimo', rhs: `min(${activeCol})` },
+                  { label: '+ Máxima', base: 'maximo', rhs: `max(${activeCol})` },
+                  { label: '+ Mediana', base: 'med', rhs: `median(${activeCol})` },
+                  { label: '+ Desv. s', base: 's', rhs: `std(${activeCol})` },
+                  { label: '+ Z-Score', base: 'z', rhs: `zscore(${activeCol})` },
+                ] as const
+              ).map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => appendExpressionLine(preset.base, preset.rhs)}
+                  style={{
+                    fontSize: 10.5,
+                    padding: '2px 7px',
+                    borderRadius: 999,
+                    border: '1px solid var(--border-subtle)',
+                    background: 'var(--bg-card)',
+                    color: 'var(--text-secondary)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {preset.label}
+                </button>
+              ))}
+              {secondCol && (
+                <button
+                  type="button"
+                  onClick={() => appendExpressionLine('reg', `ols(${secondCol}, ${activeCol})`)}
+                  style={{
+                    fontSize: 10.5,
+                    padding: '2px 7px',
+                    borderRadius: 999,
+                    border: '1px solid var(--accent)',
+                    background: 'var(--bg-pill-accent)',
+                    color: 'var(--accent)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  + Regresión
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              {(
+                [
+                  { label: '+ f(x)', snippet: 'a = 1\nf(x) = a * x^2 + 1' },
+                  { label: '+ Derivada', snippet: "df(x) = f'(x)" },
+                  { label: '+ Integral', snippet: 'area = integral(f, 0, 4)' },
+                  { label: '+ Normal', snippet: 'dist = normal(0, 1, 1.5)' },
+                ] as const
+              ).map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => appendRawSnippet(preset.snippet)}
+                  style={{
+                    fontSize: 10.5,
+                    padding: '2px 7px',
+                    borderRadius: 999,
+                    border: '1px solid var(--border-subtle)',
+                    background: 'var(--bg-card)',
+                    color: 'var(--text-secondary)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </>
+          )}
+        </div>
+      </div>
+
       {/* Expression Editor */}
       <div
         onPointerDown={(e) => e.stopPropagation()}
