@@ -1,9 +1,10 @@
 import React, { useMemo, useRef, useState } from 'react';
 import katex from 'katex';
-import { Check, Database, Link2, Sigma, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { Check, Database, HelpCircle, Link2, Sigma, SlidersHorizontal, Sparkles } from 'lucide-react';
 import type { ComputedValue, MathLineResult, MathNodeData, MathSliderConfig } from '../../../domain/types';
 import { buildAutocompleteSuggestions, type AutocompleteItem } from '../../../core/math';
 import { useBoardStore } from '../../../state/boardStore';
+import { FormulaDictionaryModal } from './FormulaDictionaryModal';
 import { NodeShell } from './NodeShell';
 
 export interface MathNodeProps {
@@ -172,6 +173,7 @@ export function MathNode({
   }, [allNodes, edges, node.id]);
 
   const [pickedCol, setPickedCol] = useState<string>('');
+  const [dictOpen, setDictOpen] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [acQuery, setAcQuery] = useState<{ prefix: string; start: number; end: number } | null>(null);
   const [acIndex, setAcIndex] = useState(0);
@@ -325,22 +327,57 @@ export function MathNode({
       onEndConnect={onEndConnect}
       icon={<Sigma size={13} />}
       headerExtra={
-        evalResult?.edgeLabel ? (
-          <span
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+          {evalResult?.edgeLabel && (
+            <span
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontSize: 10.5,
+                color: 'var(--accent)',
+                background: 'var(--bg-pill-accent)',
+                padding: '2px 6px',
+                borderRadius: 999,
+              }}
+            >
+              {evalResult.edgeLabel}
+            </span>
+          )}
+          <button
+            type="button"
+            title="Diccionario y ayuda de fórmulas"
+            aria-label="Ayuda de fórmulas"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              setDictOpen(true);
+            }}
             style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: 10.5,
-              color: 'var(--accent)',
-              background: 'var(--bg-pill-accent)',
-              padding: '2px 6px',
+              width: 22,
+              height: 22,
               borderRadius: 999,
+              border: '1px solid var(--border-strong)',
+              background: dictOpen ? 'var(--bg-pill-accent)' : 'var(--bg-subtle)',
+              color: dictOpen ? 'var(--accent)' : 'var(--text-secondary)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              padding: 0,
             }}
           >
-            {evalResult.edgeLabel}
-          </span>
-        ) : undefined
+            <HelpCircle size={12} />
+          </button>
+        </div>
       }
     >
+      <FormulaDictionaryModal
+        open={dictOpen}
+        nodeTitle={node.title}
+        activeColumn={activeCol || undefined}
+        secondColumn={secondCol || undefined}
+        onClose={() => setDictOpen(false)}
+        onInsert={(exampleLine) => appendRawSnippet(exampleLine)}
+      />
       {/* Data Column Picker & Pre-made Formula Chips */}
       {(upstreamCols.length > 0 || showPresets) && (
         <div
