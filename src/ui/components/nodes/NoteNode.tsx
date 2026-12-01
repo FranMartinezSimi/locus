@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import katex from 'katex';
 import mermaid from 'mermaid';
 import { FileText } from 'lucide-react';
-import type { NoteNodeData, ThemeId } from '../../../domain/types';
+import type { NoteColor, NoteNodeData, ThemeId } from '../../../domain/types';
 import { useBoardStore } from '../../../state/boardStore';
 import { NodeShell } from './NodeShell';
 
@@ -257,6 +257,20 @@ function MermaidDiagram({ code, theme }: { readonly code: string; readonly theme
   );
 }
 
+const NOTE_COLORS: readonly {
+  readonly id: NoteColor;
+  readonly label: string;
+  readonly swatch: string;
+  readonly tint: string | null;
+}[] = [
+  { id: 'default', label: 'Papel neutro', swatch: 'var(--bg-card)', tint: null },
+  { id: 'yellow', label: 'Post-it amarillo', swatch: '#FACC15', tint: '#FACC15' },
+  { id: 'blue', label: 'Celeste estudio', swatch: '#38BDF8', tint: '#38BDF8' },
+  { id: 'green', label: 'Menta validado', swatch: '#34D399', tint: '#34D399' },
+  { id: 'pink', label: 'Rosa alerta', swatch: '#FB7185', tint: '#FB7185' },
+  { id: 'purple', label: 'Lavanda teoría', swatch: '#A78BFA', tint: '#A78BFA' },
+];
+
 export function NoteNode({
   node,
   selected,
@@ -329,13 +343,63 @@ export function NoteNode({
     },
   ];
 
+  const activeColorId: NoteColor = node.color ?? 'default';
+  const activeColorMeta = NOTE_COLORS.find((c) => c.id === activeColorId) ?? NOTE_COLORS[0];
+  const noteBg = activeColorMeta.tint
+    ? `color-mix(in srgb, ${activeColorMeta.tint} ${theme === 'dark' ? '15%' : '14%'}, var(--bg-card))`
+    : undefined;
+  const noteBorderTop = activeColorMeta.tint
+    ? `2.5px solid color-mix(in srgb, ${activeColorMeta.tint} 65%, transparent)`
+    : undefined;
+
   return (
     <NodeShell
       node={node}
       selected={selected}
       onStartConnect={onStartConnect}
       onEndConnect={onEndConnect}
-      icon={<FileText size={13} />}
+      icon={
+        <FileText
+          size={13}
+          style={activeColorMeta.tint ? { color: activeColorMeta.tint } : undefined}
+        />
+      }
+      headerExtra={
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+          title="Color de nota (post-it)"
+        >
+          {NOTE_COLORS.map((c) => {
+            const isCurrent = c.id === activeColorId;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                aria-label={c.label}
+                title={c.label}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  updateNode(node.id, (n) => (n.type === 'note' ? { ...n, color: c.id } : n));
+                }}
+                style={{
+                  width: 11,
+                  height: 11,
+                  borderRadius: '50%',
+                  padding: 0,
+                  cursor: 'pointer',
+                  background: c.swatch,
+                  border: isCurrent
+                    ? '1.5px solid var(--text-primary)'
+                    : '1px solid color-mix(in srgb, var(--text-primary) 26%, transparent)',
+                  transform: isCurrent ? 'scale(1.18)' : 'scale(1)',
+                  transition: 'transform 120ms ease',
+                }}
+              />
+            );
+          })}
+        </div>
+      }
     >
       <div
         onPointerDown={(e) => e.stopPropagation()}
@@ -345,6 +409,10 @@ export function NoteNode({
           lineHeight: 1.55,
           color: 'var(--text-primary)',
           fontFamily: 'var(--font-sans)',
+          background: noteBg,
+          borderTop: noteBorderTop,
+          borderBottomLeftRadius: 11,
+          borderBottomRightRadius: 11,
         }}
       >
         {editing ? (

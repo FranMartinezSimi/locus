@@ -247,9 +247,12 @@ export interface PlotNodeData extends BaseNode {
   readonly tangentAtVar?: string; // e.g. 'x0' for gradient tangent line
 }
 
+export type NoteColor = 'default' | 'yellow' | 'blue' | 'green' | 'pink' | 'purple';
+
 export interface NoteNodeData extends BaseNode {
   readonly type: 'note';
   readonly content: string; // Markdown + KaTeX + HTML + Mermaid
+  readonly color?: NoteColor;
 }
 
 export type ShapeKind = 'rect' | 'ellipse' | 'diamond';
