@@ -1,68 +1,76 @@
+<p align="right">
+  <strong>English</strong> · <a href="./README.es.md">Español</a>
+</p>
+
 # Locus `v0.2.0-alpha.1`
 
-> *El plano silencioso donde datos y matemáticas piensan juntos.*
+> *The quiet plane where raw data and live math think together.*
 
-**Locus** es una aplicación de escritorio nativa para macOS (Tauri v2 + Rust + SQLite) y web local-first, bilingüe (**Español / English**), pensada como un cuaderno de ingeniería infinito y sin ruido visual. Combina exploración de datos crudos, cálculo matemático vivo, gráficos vectoriales de publicación y dibujo a mano alzada en un mismo lienzo local.
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](./LICENSE)
+[![Status: Alpha](https://img.shields.io/badge/release-v0.2.0--alpha.1-orange.svg)](#)
+[![Platform: macOS & Web](https://img.shields.io/badge/platform-macOS%20%7C%20Web-lightgrey.svg)](#)
 
----
-
-## Por qué existe
-
-En la práctica diaria hay una brecha incómoda entre dos mundos:
-
-- Las herramientas de cálculo (Excel, notebooks pesados, IDEs) te encierran en celdas o código y te empujan a delegar la matemática sin mirar los datos.
-- Las pizarras visuales (Excalidraw, Miro) ofrecen libertad espacial, pero son **tinta muerta**: no entienden un CSV, no calculan ni grafican.
-
-**Locus** ocupa el espacio intermedio: un plano sereno para **pensar, explorar hipótesis, probar fórmulas y ordenar investigaciones** a la velocidad del pensamiento, sin cuentas en la nube ni teatro colaborativo.
+**Locus** is a local-first macOS desktop (Tauri v2 + Rust + SQLite) and web application designed as an infinite, distraction-free engineering notebook. It combines raw data exploration, live mathematical computing, publication-grade vector plots, and freehand ink on a single spatial canvas—bilingual (**English / Español**) out of the box.
 
 ---
 
-## Qué puedes hacer hoy
+## Why Locus Exists
 
-- **Datos crudos y lectura en español simple**: arrastra un archivo CSV/TSV/JSON o pega directo desde Excel/Sheets/terminal con `⌘V`. Saca muestras reproducibles con semilla explícita, filtra/transforma sin mutar el original, o abre **Resumen** para detectar nulos, valores atípicos y correlaciones sin necesidad de ser estadístico (con gráfico sugerido a 1 clic).
-- **Matemática viva sin cargar archivos**: trabaja únicamente con números, vectores y funciones (`f(x)`, derivada numérica `f'(x)`, integral definida por cuadratura de Simpson `integral(f, a, b)`, distribución `normal(μ, σ, umbral)`). Cada parámetro escalar admite un slider en tiempo real, con renderizado en **KaTeX**, autocompletado (`Tab`) y **Diccionario de Fórmulas (`?`)** integrado en cada nodo.
-- **Gráficos vectoriales sin *chartjunk***: dispersión + regresión OLS con banda **IC 95% exacta ($t_{n-2}$)**, curvas con tangente/gradiente y área sombreada, densidad normal con cola de probabilidad, barras y boxplot — todos exportables en **SVG** y **PNG Retina**.
-- **Tinta Inteligente (mouse y tableta digitalizadora)**: captura nativa de presión y frecuencia vía `PointerEvent`, suavizado tipo pluma fuente, modo **Auto-forma** (corrige círculos, flechas y rectángulos hechos con mouse) y borrador trazo a trazo (`E`).
-- **Libertad de cuaderno de investigación**: zonas/marcos de trabajo detrás de los nodos (*Hipótesis*, *Experimento*, *Conclusiones*), formas conectables, texto libre sin caja y notas **post-it** de colores con soporte para **Markdown, HTML, KaTeX y diagramas Mermaid**.
-- **Estética silenciosa, multilenguaje y persistencia real**: interfaz en **Español e Inglés** (`⌘,`), 3 temas de papel (*Blanco*, *Crema*, *Oscuro*), fondo configurable (*Cuadrícula fina*, *Puntos*, *Papel liso*), autoguardado nativo en **SQLite**, Undo/Redo unificado y formato abierto portable **`.locus`** (`schema: "locus/1"`).
+Daily technical and analytical work sits in an awkward gap:
 
----
+- **Spreadsheets, notebooks, and IDEs** lock you into linear cells or throwaway scripts and encourage delegating math without inspecting the data.
+- **Visual whiteboards** (Excalidraw, Miro) offer spatial freedom, but they are **dead ink**: they cannot parse a CSV, run a regression, or plot a live curve.
 
-## Principios de diseño
-
-1. **Silencio por defecto**: sin barras saturadas, sin stickers, sin login ni distracciones.
-2. **Rigor explícito**: distinción clara entre desviación muestral ($s$, divisor $n-1$) y poblacional ($\sigma$, divisor $n$), semilla determinista en muestreo, reporte visible de valores nulos omitidos y evaluación reactiva sobre un grafo acíclico dirigido (DAG) con protección contra ciclos.
-3. **Local-first y liviano**: corre 100% en tu máquina con arranque instantáneo y binario nativo de macOS sin Electron.
+**Locus** lives in the middle: a calm spatial plane to **think, test hypotheses, run lightweight visual ETL, and organize research** at the speed of thought—100% local, with zero accounts, telemetry, or collaborative clutter.
 
 ---
 
-## Arquitectura
+## Key Capabilities
 
-Locus sigue una separación estricta en capas (Clean Architecture): el dominio y los motores de cómputo son funciones puras sin dependencias de interfaz, desacoplados del lienzo y de la capa nativa macOS.
+- **Raw Data & Plain-Language Diagnostics**: Drop a CSV/TSV/JSON file or paste directly from Excel/Sheets/terminal (`⌘V`). Draw reproducible seeded samples, chain immutable transforms (`Filter`, `Sample`, `Column`, `Group by`), or toggle **Summary** to surface missing values, outliers, and strong correlations with a 1-click suggested chart.
+- **Live Math Without Any File**: Work purely with numbers, vectors, and functions (`f(x)`, central-difference derivative `f'(x)`, composite Simpson definite integral `integral(f, a, b)`, normal distribution `normal(μ, σ, threshold)`). Scalar parameters support live sliders, KaTeX rendering, keyboard autocomplete (`Tab`), and a built-in **Formula Dictionary (`?`)**.
+- **Publication-Grade Vector Plots**: Scatter + OLS regression with exact **Student-$t$ 95% CI band ($t_{n-2}$)**, smooth curves with tangent/gradient lines and shaded integrals, normal density with tail probability, bar charts, and boxplots—exportable as crisp **SVG** and **Retina PNG**.
+- **Smart Ink (Mouse & Drawing Tablets)**: Native `PointerEvent` pressure and high-frequency coalesced input, fountain-pen smoothing, **Auto-shape** geometric snapping (lines, arrows, circles, rectangles), and stroke-by-stroke eraser (`E`).
+- **Research Notebook Freedom**: Background **Work Zones** (*Hypotheses*, *Experiment*, *Conclusions*), connectable geometric shapes, borderless free text, and color-coded **post-it notes** supporting **Markdown, safe HTML, KaTeX, and Mermaid diagrams**.
+- **Quiet Craft & Real Persistence**: Switchable **English / Spanish** UI (`⌘,`), 3 paper themes (*White*, *Warm Cream*, *Dark*), configurable canvas background (*Fine grid*, *Dots*, *Plain paper*), native **SQLite** autosave on macOS (IndexedDB on web), unified Undo/Redo, and the open **`.locus`** file format (`schema: "locus/1"`).
+
+---
+
+## Design Principles
+
+1. **Quiet by default**: No bloated toolbars, no stickers, no login walls.
+2. **Explicit mathematical rigor**: Clear distinction between sample ($s$, $n-1$) and population ($\sigma$, $n$) standard deviation, deterministic seeded PRNG sampling, explicit omitted-null reporting, and cycle-safe DAG evaluation.
+3. **Local-first & lightweight**: Runs 100% on your machine—~12 MB native macOS `.app` (~5.6 MB `.dmg`) without Electron.
+
+---
+
+## Architecture
+
+Locus follows strict Clean Architecture boundaries: domain types and computation engines are pure TypeScript functions with zero DOM/UI dependencies, cleanly decoupled from the reactive canvas and the native Rust/SQLite shell.
 
 ```mermaid
 flowchart TB
-  subgraph Desktop["macOS Desktop App (Tauri v2)"]
-    subgraph UI["Interfaz Minimalista (React + SVG)"]
-      Canvas["Lienzo Infinito + Tinta Inteligente"]
-      Nodes["Nodos (Datos · Transformar · Cálculo · Gráfico · Nota · Formas)"]
-      Shell["Barra Superior · Inspector · Configuración"]
+  subgraph Desktop["macOS Desktop App (Tauri v2) / Static Web"]
+    subgraph UI["Minimalist UI (React + SVG)"]
+      Canvas["Infinite Canvas + Smart Ink"]
+      Nodes["Nodes (Dataset · Transform · Math · Plot · Note · Shapes/Zones)"]
+      Shell["TopBar · Inspector · Settings (ES/EN)"]
     end
 
-    Store["Estado Reactivo (Zustand + Undo/Redo Unificado)"]
+    Store["Reactive Store (Zustand + Unified Undo/Redo)"]
 
-    subgraph Core["Núcleo Puro (TypeScript sin DOM)"]
-      DAG["Motor DAG (Kahn + Detección de Ciclos)"]
-      Data["Datos (Float64Array · CSV/JSON · PRNG · Resumen)"]
-      Math["Matemática (OLS IC 95% · Derivadas · Simpson · KaTeX)"]
-      Ink["Tinta (Suavizado + Auto-forma)"]
+    subgraph Core["Pure Core (TypeScript, Zero DOM)"]
+      DAG["DAG Engine (Kahn Sort + Cycle Guard)"]
+      Data["Data Engine (Float64Array · CSV/JSON · PRNG · Summary)"]
+      Math["Math Engine (OLS 95% CI · Calculus · KaTeX · Catalog)"]
+      Ink["Ink Engine (Smoothing + Auto-shape)"]
     end
 
-    Domain["Dominio Inmutable (Contratos y Tipos)"]
+    Domain["Immutable Domain Contracts"]
 
-    subgraph Native["Backend Nativo (Rust)"]
-      SQLite["Persistencia Local (rusqlite · pizarra.db)"]
-      Export["Importar / Exportar (.locus · SVG · PNG)"]
+    subgraph Native["Persistence Layer"]
+      SQLite["Rust SQLite (rusqlite) / Web IndexedDB"]
+      Export["Open .locus Format · SVG · PNG"]
     end
   end
 
@@ -77,45 +85,56 @@ flowchart TB
 
 ---
 
-## Atajos esenciales
+## Essential Shortcuts
 
-| Acción | Atajo |
+| Action | Shortcut |
 |---|---|
-| Seleccionar / Lápiz / Flecha / Borrador | `V` / `P` / `A` / `E` |
-| Volver a selección / cerrar menú | `Esc` |
-| Mover lienzo / Zoom | `Espacio + arrastre` / `⌘ + rueda` |
-| Ajustar todo a la vista / Zoom 100% | `⇧1` / `⌘0` |
-| Pegar tabla (CSV, TSV, JSON) | `⌘V` |
-| Duplicar nodo seleccionado | `⌘D` |
-| Deshacer / Rehacer | `⌘Z` / `⇧⌘Z` |
-| Guardar ahora / Configuración | `⌘S` / `⌘,` |
+| Select / Pen / Arrow / Eraser | `V` / `P` / `A` / `E` |
+| Return to select / close menu | `Esc` |
+| Pan canvas / Zoom | `Space + drag` / `⌘ + wheel` |
+| Fit all to view / Reset 100% | `⇧1` / `⌘0` |
+| Paste table (CSV, TSV, JSON) | `⌘V` |
+| Duplicate selected node | `⌘D` |
+| Undo / Redo | `⌘Z` / `⇧⌘Z` |
+| Save now / Settings | `⌘S` / `⌘,` |
 
 ---
 
-## Ejecución y compilación (macOS)
+## Development & Build (macOS / Web)
 
-Requisitos: **Node.js 20+** y **Rust / Cargo** (toolchain estable).
+Requirements: **Node.js 20+** and **Rust / Cargo** (stable toolchain for desktop builds).
 
 ```bash
-# Instalar dependencias
+# Install dependencies
 npm install
 
-# Abrir la app de escritorio nativa en modo desarrollo
+# Run web app in development mode
+npm run dev
+
+# Run native macOS desktop app in development mode
 npm run tauri:dev
 
-# Empaquetar la aplicación macOS (.app / .dmg)
+# Package macOS desktop bundle (.app & .dmg)
 npm run tauri:build
 ```
 
-### Verificación y tests
+### Verification & Tests
 
 ```bash
-# Tests unitarios e integración (motor de datos, matemática, DAG, tinta y auditoría)
+# TypeScript unit & integration suite (data, math rigor, DAG, ink, i18n, .locus)
 npm test
 
-# Verificación de tipos estricta y build de frontend
+# Strict type-check and production web bundle
 npm run build
 
-# Tests del backend nativo Rust + SQLite
+# Native Rust + SQLite backend tests
 cd src-tauri && cargo test
 ```
+
+---
+
+## Contributing & License
+
+Contributions are welcome—please read [CONTRIBUTING.md](./CONTRIBUTING.md) before opening a pull request.
+
+Locus is licensed under the **GNU General Public License v3.0 (GPL-3.0-only)** — see [LICENSE](./LICENSE) for full details.

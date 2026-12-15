@@ -2,6 +2,7 @@
 name = "locus"
 version = "0.2.0-alpha.1"
 description = "Locus — El plano silencioso donde datos y matemáticas piensan juntos"
+license = "GPL-3.0-only"
 authors = ["Francisco"]
 edition = "2021"
 

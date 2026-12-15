@@ -1,0 +1,70 @@
+name: Release macOS Desktop
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish-macos:
+    name: Build & Publish Locus (macOS Apple Silicon)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run verification suite before release
+        run: |
+          npx tsc --noEmit
+          npm test
+          (cd src-tauri && cargo test)
+
+      - name: Detect prerelease tag
+        id: tag_meta
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME:-v0.2.0-alpha.1}"
+          if [[ "$TAG" == *-* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Build & Upload Tauri macOS Bundle (.app / .dmg)
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ steps.tag_meta.outputs.tag }}
+          releaseName: 'Locus ${{ steps.tag_meta.outputs.tag }}'
+          releaseBody: |
+            Native macOS desktop build for **Locus** (`${{ steps.tag_meta.outputs.tag }}`).
+
+            - Local-first spatial whiteboard for raw data, live math (KaTeX), vector plots, and Smart Ink
+            - Bilingual UI (`English` / `Español`)
+            - Open `.locus` file format + native SQLite persistence
+            - Licensed under GPL-3.0
+          releaseDraft: true
+          prerelease: ${{ steps.tag_meta.outputs.prerelease }}
