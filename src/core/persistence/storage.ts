@@ -6,9 +6,10 @@ import type {
   ThemeId,
 } from '../../domain/types';
 
-export const DB_NAME = 'pizarra-viva-db';
+export const DB_NAME = 'locus-db';
 export const STORE_NAME = 'documents';
 export const CURRENT_DOC_KEY = 'current';
+export const LOCUS_FILE_EXT = '.locus';
 const DB_VERSION = 1;
 
 const VALID_THEMES: ReadonlySet<string> = new Set<ThemeId>(['white', 'cream', 'dark']);
@@ -112,6 +113,7 @@ function validateBoardDocument(raw: unknown): BoardDocument {
   raw.strokes.forEach((stroke, index) => assertValidStroke(stroke, index));
 
   return {
+    schema: 'locus/1',
     version: 1,
     title: raw.title,
     theme: raw.theme as ThemeId,
@@ -122,14 +124,19 @@ function validateBoardDocument(raw: unknown): BoardDocument {
 }
 
 /**
- * Serializes a `BoardDocument` into formatted JSON for `.pizarra.json` export.
+ * Serializes a `BoardDocument` into formatted JSON for `.locus` export.
  */
 export function serializeBoard(doc: BoardDocument): string {
-  return JSON.stringify(doc, null, 2);
+  const normalized: BoardDocument = {
+    schema: 'locus/1',
+    ...doc,
+    version: 1,
+  };
+  return JSON.stringify(normalized, null, 2);
 }
 
 /**
- * Parses and validates a `.pizarra.json` string at the persistence boundary.
+ * Parses and validates a `.locus` (or legacy `.pizarra.json`) string at the persistence boundary.
  * Throws a descriptive `Error` if the JSON syntax, schema version, or structure is invalid.
  */
 export function deserializeBoard(json: string): BoardDocument {
@@ -138,7 +145,7 @@ export function deserializeBoard(json: string): BoardDocument {
     parsed = JSON.parse(json);
   } catch (err) {
     const detail = err instanceof Error ? err.message : 'sintaxis desconocida';
-    throw new Error(`Archivo .pizarra.json malformado: ${detail}`);
+    throw new Error(`Archivo .locus malformado: ${detail}`);
   }
   return validateBoardDocument(parsed);
 }

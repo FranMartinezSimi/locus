@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Filter } from 'lucide-react';
 import type { ColumnTable, TransformNodeData, TransformOp } from '../../../domain/types';
 import { useBoardStore } from '../../../state/boardStore';
+import { useT } from '../../useT';
 import { NodeShell } from './NodeShell';
 
 export interface TransformNodeProps {
@@ -29,6 +30,7 @@ export function TransformNode({
   const updateNode = useBoardStore((s) => s.updateNode);
   const edges = useBoardStore((s) => s.doc.edges);
   const results = useBoardStore((s) => s.evaluation.results);
+  const { t } = useT();
 
   const evalResult = results[node.id];
 
@@ -114,10 +116,10 @@ export function TransformNode({
       >
         {(
           [
-            { kind: 'filter', label: 'Filtrar' },
-            { kind: 'sample', label: 'Muestra' },
-            { kind: 'addColumn', label: 'Columna' },
-            { kind: 'groupBy', label: 'Agrupar' },
+            { kind: 'filter', label: t('transform.filter') },
+            { kind: 'sample', label: t('transform.sample') },
+            { kind: 'addColumn', label: t('transform.addColumn') },
+            { kind: 'groupBy', label: t('transform.groupBy') },
           ] as const
         ).map(({ kind, label }) => {
           const active = node.op.kind === kind;
@@ -330,8 +332,8 @@ export function TransformNode({
       >
         <span>
           {inRows !== undefined && outRows !== undefined
-            ? `${outRows} / ${inRows} filas`
-            : 'Sin entrada conectada'}
+            ? `${outRows} / ${inRows} ${t('inspector.rows')}`
+            : t('transform.connectInput')}
         </span>
         {evalResult?.table && (
           <span style={{ color: 'var(--text-muted)' }}>

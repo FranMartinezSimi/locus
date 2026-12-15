@@ -252,7 +252,7 @@ describe('Persistence (serialization & IndexedDB fallback)', () => {
     const doc = DEMO_BOARDS[0].create();
     const json = serializeBoard(doc);
     const parsed = deserializeBoard(json);
-    expect(parsed).toEqual(doc);
+    expect(parsed).toEqual({ schema: 'locus/1', ...doc });
   });
 
   it('rejects invalid JSON or unsupported version with a clear error', () => {

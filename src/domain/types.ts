@@ -272,8 +272,10 @@ export interface ShapeNodeData extends BaseNode {
 }
 
 export type GridStyle = 'grid' | 'dots' | 'none';
+export type Language = 'es' | 'en';
 
 export interface AppSettings {
+  readonly language: Language;
   readonly gridStyle: GridStyle;
   readonly decimals: 2 | 3 | 4 | 6;
   readonly confidenceLevel: 90 | 95 | 99;
@@ -346,6 +348,7 @@ export interface Viewport {
 }
 
 export interface BoardDocument {
+  readonly schema?: 'locus/1';
   readonly version: 1;
   readonly title: string;
   readonly theme: ThemeId;

@@ -12,7 +12,9 @@ import type {
   ScalarValue,
 } from '../../../domain/types';
 import { getColumnByName, getNumericColumns } from '../../../core/data';
+import type { TKey } from '../../../core/i18n';
 import { useBoardStore } from '../../../state/boardStore';
+import { useT } from '../../useT';
 import { NodeShell } from './NodeShell';
 
 export interface PlotNodeProps {
@@ -35,12 +37,12 @@ interface UpstreamPlotData {
   readonly scalars: Readonly<Record<string, ScalarValue>>;
 }
 
-const PLOT_TYPES: ReadonlyArray<{ readonly id: PlotType; readonly label: string }> = [
-  { id: 'curve', label: 'Curva' },
-  { id: 'scatter', label: 'Dispersión' },
-  { id: 'distribution', label: 'Distribución' },
-  { id: 'bar', label: 'Barras' },
-  { id: 'boxplot', label: 'Boxplot' },
+const PLOT_TYPES: ReadonlyArray<{ readonly id: PlotType; readonly labelKey: TKey }> = [
+  { id: 'curve', labelKey: 'plot.curve' },
+  { id: 'scatter', labelKey: 'plot.scatter' },
+  { id: 'distribution', labelKey: 'plot.distribution' },
+  { id: 'bar', labelKey: 'plot.bar' },
+  { id: 'boxplot', labelKey: 'plot.boxplot' },
 ];
 
 const SVG_W = 420;
@@ -205,6 +207,7 @@ export function PlotNode({
   const edges = useBoardStore((s) => s.doc.edges);
   const results = useBoardStore((s) => s.evaluation.results);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const { t } = useT();
 
   const upstream = useMemo<UpstreamPlotData>(() => {
     const tables: ColumnTable[] = [];
@@ -309,20 +312,21 @@ export function PlotNode({
     img.src = url;
   };
 
+  const emptyHint = t('plot.empty');
   const plotSvgContent = useMemo(() => {
     switch (node.plotType) {
       case 'scatter':
-        return renderScatterPlot(node, upstream, primaryTable, effectiveXCol, effectiveYCol);
+        return renderScatterPlot(node, upstream, primaryTable, effectiveXCol, effectiveYCol, emptyHint);
       case 'curve':
-        return renderCurvePlot(node, upstream);
+        return renderCurvePlot(node, upstream, emptyHint);
       case 'distribution':
-        return renderDistributionPlot(node, upstream, primaryTable, effectiveYCol ?? effectiveXCol);
+        return renderDistributionPlot(node, upstream, primaryTable, effectiveYCol ?? effectiveXCol, emptyHint);
       case 'bar':
-        return renderBarPlot(primaryTable, effectiveXCol, effectiveYCol);
+        return renderBarPlot(primaryTable, effectiveXCol, effectiveYCol, emptyHint);
       case 'boxplot':
-        return renderBoxplot(primaryTable, effectiveYCol ?? effectiveXCol);
+        return renderBoxplot(primaryTable, effectiveYCol ?? effectiveXCol, emptyHint);
     }
-  }, [node, upstream, primaryTable, effectiveXCol, effectiveYCol]);
+  }, [node, upstream, primaryTable, effectiveXCol, effectiveYCol, emptyHint]);
 
   const showTableSelectors =
     primaryTable !== undefined &&
@@ -402,7 +406,7 @@ export function PlotNode({
                   fontFamily: 'var(--font-sans)',
                 }}
               >
-                {pt.label}
+                {t(pt.labelKey)}
               </button>
             );
           })}
@@ -748,6 +752,7 @@ function renderScatterPlot(
   table: ColumnTable | undefined,
   xColName: string | undefined,
   yColName: string | undefined,
+  emptyHint: string,
 ): React.JSX.Element {
   const reg = upstream.regressions[0];
   let points: Point2D[] = [];
@@ -776,7 +781,7 @@ function renderScatterPlot(
   }
 
   if (points.length === 0) {
-    return <EmptyPlotMessage text="Conecta un Dataset o una regresión ols(x, y)" />;
+    return <EmptyPlotMessage text={emptyHint} />;
   }
 
   let minX = Infinity;
@@ -887,9 +892,13 @@ function renderScatterPlot(
 // 2. Pure Mathematical Curve + Derivative + Integral Area + Tangent Line
 // ---------------------------------------------------------------------------
 
-function renderCurvePlot(node: PlotNodeData, upstream: UpstreamPlotData): React.JSX.Element {
+function renderCurvePlot(
+  node: PlotNodeData,
+  upstream: UpstreamPlotData,
+  emptyHint: string,
+): React.JSX.Element {
   if (upstream.functions.length === 0) {
-    return <EmptyPlotMessage text="Conecta un nodo Cálculo con f(x) = ..." />;
+    return <EmptyPlotMessage text={emptyHint} />;
   }
 
   const xMin = Math.min(node.domain[0], node.domain[1]);
@@ -1115,6 +1124,7 @@ function renderDistributionPlot(
   upstream: UpstreamPlotData,
   table: ColumnTable | undefined,
   colName: string | undefined,
+  emptyHint: string,
 ): React.JSX.Element {
   const dist = upstream.distributions[0];
 
@@ -1307,7 +1317,7 @@ function renderDistributionPlot(
     }
   }
 
-  return <EmptyPlotMessage text="Conecta normal(μ, σ, umbral) o una columna numérica" />;
+  return <EmptyPlotMessage text={emptyHint} />;
 }
 
 // ---------------------------------------------------------------------------
@@ -1318,9 +1328,10 @@ function renderBarPlot(
   table: ColumnTable | undefined,
   xColName: string | undefined,
   yColName: string | undefined,
+  emptyHint: string,
 ): React.JSX.Element {
   if (!table || !yColName) {
-    return <EmptyPlotMessage text="Conecta un Dataset o Transformación para Barras" />;
+    return <EmptyPlotMessage text={emptyHint} />;
   }
   const yCol = getColumnByName(table, yColName);
   const xCol = xColName ? getColumnByName(table, xColName) : undefined;
@@ -1478,9 +1489,10 @@ function renderBarPlot(
 function renderBoxplot(
   table: ColumnTable | undefined,
   colName: string | undefined,
+  emptyHint: string,
 ): React.JSX.Element {
   if (!table || !colName) {
-    return <EmptyPlotMessage text="Conecta un Dataset para Boxplot" />;
+    return <EmptyPlotMessage text={emptyHint} />;
   }
   const col = getColumnByName(table, colName);
   if (!col || col.type !== 'number') {

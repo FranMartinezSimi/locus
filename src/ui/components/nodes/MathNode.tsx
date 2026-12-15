@@ -4,6 +4,7 @@ import { Check, Database, HelpCircle, Link2, Sigma, SlidersHorizontal, Sparkles 
 import type { ComputedValue, MathLineResult, MathNodeData, MathSliderConfig } from '../../../domain/types';
 import { buildAutocompleteSuggestions, type AutocompleteItem } from '../../../core/math';
 import { useBoardStore } from '../../../state/boardStore';
+import { useT } from '../../useT';
 import { FormulaDictionaryModal } from './FormulaDictionaryModal';
 import { NodeShell } from './NodeShell';
 
@@ -136,6 +137,7 @@ export function MathNode({
   const edges = useBoardStore((s) => s.doc.edges);
   const results = useBoardStore((s) => s.evaluation.results);
   const evalResult = results[node.id];
+  const { t } = useT();
 
   const upstreamCols = useMemo<UpstreamColumnOption[]>(() => {
     const incoming = edges.filter((e) => e.target === node.id);
@@ -344,8 +346,8 @@ export function MathNode({
           )}
           <button
             type="button"
-            title="Diccionario y ayuda de fórmulas"
-            aria-label="Ayuda de fórmulas"
+            title={t('math.helpTooltip')}
+            aria-label={t('math.helpTooltip')}
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation();
@@ -396,7 +398,7 @@ export function MathNode({
             {upstreamCols.length > 0 ? (
               <>
                 <span style={{ fontSize: 10.5, color: 'var(--text-secondary)', fontWeight: 500 }}>
-                  Columna:
+                  {t('math.column')}
                 </span>
                 <select
                   aria-label="Columna de datos para fórmulas"
@@ -424,7 +426,7 @@ export function MathNode({
             ) : (
               <>
                 <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
-                  Sin dataset conectado (matemática pura)
+                  {t('math.pureMode')}
                 </span>
                 {availableDatasets.map((ds) => (
                   <button
@@ -460,16 +462,16 @@ export function MathNode({
                 <>
                   {(
                     [
-                      { label: '+ Promedio', base: 'prom', rhs: `mean(${activeCol})` },
-                      { label: '+ Mínima', base: 'minimo', rhs: `min(${activeCol})` },
-                      { label: '+ Máxima', base: 'maximo', rhs: `max(${activeCol})` },
-                      { label: '+ Mediana', base: 'med', rhs: `median(${activeCol})` },
-                      { label: '+ Desv. s', base: 's', rhs: `std(${activeCol})` },
-                      { label: '+ Z-Score', base: 'z', rhs: `zscore(${activeCol})` },
+                      { label: t('math.preset.mean'), base: 'prom', rhs: `mean(${activeCol})` },
+                      { label: t('math.preset.min'), base: 'minimo', rhs: `min(${activeCol})` },
+                      { label: t('math.preset.max'), base: 'maximo', rhs: `max(${activeCol})` },
+                      { label: t('math.preset.median'), base: 'med', rhs: `median(${activeCol})` },
+                      { label: t('math.preset.std'), base: 's', rhs: `std(${activeCol})` },
+                      { label: t('math.preset.zscore'), base: 'z', rhs: `zscore(${activeCol})` },
                     ] as const
                   ).map((preset) => (
                     <button
-                      key={preset.label}
+                      key={preset.base}
                       type="button"
                       onClick={() => appendExpressionLine(preset.base, preset.rhs)}
                       style={{
@@ -499,7 +501,7 @@ export function MathNode({
                         cursor: 'pointer',
                       }}
                     >
-                      + Regresión
+                      {t('math.preset.ols')}
                     </button>
                   )}
                 </>
@@ -507,14 +509,14 @@ export function MathNode({
                 <>
                   {(
                     [
-                      { label: '+ f(x)', snippet: 'a = 1\nf(x) = a * x^2 + 1' },
-                      { label: '+ Derivada', snippet: "df(x) = f'(x)" },
-                      { label: '+ Integral', snippet: 'area = integral(f, 0, 4)' },
-                      { label: '+ Normal', snippet: 'dist = normal(0, 1, 1.5)' },
+                      { key: 'fx', label: '+ f(x)', snippet: 'a = 1\nf(x) = a * x^2 + 1' },
+                      { key: 'deriv', label: t('math.preset.deriv'), snippet: "df(x) = f'(x)" },
+                      { key: 'integral', label: t('math.preset.integral'), snippet: 'area = integral(f, 0, 4)' },
+                      { key: 'normal', label: t('math.preset.normal'), snippet: 'dist = normal(0, 1, 1.5)' },
                     ] as const
                   ).map((preset) => (
                     <button
-                      key={preset.label}
+                      key={preset.key}
                       type="button"
                       onClick={() => appendRawSnippet(preset.snippet)}
                       style={{
@@ -921,7 +923,7 @@ export function MathNode({
                           fontWeight: 600,
                         }}
                       >
-                        -{nulls} {nulls === 1 ? 'nulo' : 'nulos'}
+                        -{nulls} {t('dataset.nulls')}
                       </span>
                     )}
                   </div>

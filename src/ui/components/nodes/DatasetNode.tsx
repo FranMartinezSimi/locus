@@ -3,6 +3,7 @@ import { Database, Pencil, Sparkles, TrendingUp, Upload } from 'lucide-react';
 import type { DataColumn, DatasetNodeData, SamplingConfig } from '../../../domain/types';
 import { computeColumnStats, getColumnByName, getNumericColumns, summarizeTable } from '../../../core/data';
 import { useBoardStore } from '../../../state/boardStore';
+import { useT } from '../../useT';
 import { NodeShell } from './NodeShell';
 
 export interface DatasetNodeProps {
@@ -76,6 +77,7 @@ export function DatasetNode({
   const updateNode = useBoardStore((s) => s.updateNode);
   const createPlotFromDataset = useBoardStore((s) => s.createPlotFromDataset);
   const evalResult = useBoardStore((s) => s.evaluation.results[node.id]);
+  const { lang, t } = useT();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const rawTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -116,12 +118,13 @@ export function DatasetNode({
   const shownRows = table?.rowCount ?? 0;
   const colCount = table?.columns.length ?? 0;
 
-  const summary = useMemo(() => (table ? summarizeTable(table) : null), [table]);
+  const summary = useMemo(() => (table ? summarizeTable(table, lang) : null), [table, lang]);
 
+  const rowsWord = t('inspector.rows');
   const badgeText =
     shownRows !== totalRows
-      ? `${shownRows} / ${totalRows} filas · ${colCount} cols`
-      : `${shownRows} filas · ${colCount} cols`;
+      ? `${shownRows} / ${totalRows} ${rowsWord} · ${colCount} cols`
+      : `${shownRows} ${rowsWord} · ${colCount} cols`;
 
   const activeColumn = useMemo<DataColumn | undefined>(() => {
     if (!table || table.columns.length === 0) {
@@ -242,9 +245,9 @@ export function DatasetNode({
         <div style={{ display: 'inline-flex', gap: 3 }}>
           {(
             [
-              { mode: 'all', label: 'Todo' },
-              { mode: 'random', label: 'Muestra' },
-              { mode: 'range', label: 'Rango' },
+              { mode: 'all', label: t('dataset.all') },
+              { mode: 'random', label: t('dataset.sample') },
+              { mode: 'range', label: t('dataset.range') },
             ] as const
           ).map(({ mode, label }) => {
             const active = node.sampling.mode === mode;
@@ -341,7 +344,7 @@ export function DatasetNode({
         <div style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
           <button
             type="button"
-            title="Diagnóstico rápido en español simple"
+            title={t('dataset.quickRead')}
             onClick={() => setShowSummary((prev) => !prev)}
             style={{
               display: 'inline-flex',
@@ -358,12 +361,12 @@ export function DatasetNode({
             }}
           >
             <Sparkles size={11} />
-            Resumen
+            {t('dataset.summary')}
           </button>
 
           <button
             type="button"
-            title="Pegar o editar CSV, TSV o JSON directamente"
+            title={t('dataset.pasteEdit')}
             onClick={() => {
               if (!editingRaw) {
                 setRawDraft(node.rawText);
@@ -386,7 +389,7 @@ export function DatasetNode({
             }}
           >
             <Pencil size={10} />
-            Pegar / Editar
+            {t('dataset.pasteEdit')}
           </button>
           <input
             ref={fileInputRef}
@@ -439,7 +442,7 @@ export function DatasetNode({
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
             <span style={{ fontWeight: 600, fontSize: 11, color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
               <Sparkles size={11} />
-              Lectura rápida de tus datos
+              {t('dataset.quickRead')}
             </span>
           </div>
           <ul style={{ margin: 0, paddingLeft: 16, display: 'flex', flexDirection: 'column', gap: 3 }}>
@@ -549,7 +552,7 @@ export function DatasetNode({
                   fontFamily: 'var(--font-sans)',
                 }}
               >
-                Cancelar
+                {t('dataset.cancel')}
               </button>
               <button
                 type="button"
@@ -566,7 +569,7 @@ export function DatasetNode({
                   fontFamily: 'var(--font-sans)',
                 }}
               >
-                Aplicar
+                {t('dataset.apply')}
               </button>
             </div>
           </div>
@@ -733,7 +736,7 @@ export function DatasetNode({
                 fontSize: 10,
               }}
             >
-              {activeStats.nullCount} {activeStats.nullCount === 1 ? 'nulo' : 'nulos'}
+              {activeStats.nullCount} {t('dataset.nulls')}
             </span>
           )}
         </div>

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BookOpen, Plus, Search, X } from 'lucide-react';
 import { FORMULA_CATALOG, type FormulaCategory, type FormulaDoc } from '../../../core/math';
+import { useT } from '../../useT';
 
 export interface FormulaDictionaryModalProps {
   readonly open: boolean;
@@ -20,6 +21,15 @@ const CATEGORIES: readonly ('Todas' | FormulaCategory)[] = [
   'Matemática',
   'Constantes',
 ];
+
+const CATEGORY_LABELS_EN: Readonly<Record<'Todas' | FormulaCategory, string>> = {
+  Todas: 'All',
+  Estadística: 'Statistics',
+  Cálculo: 'Calculus',
+  Distribuciones: 'Distributions',
+  Matemática: 'Math',
+  Constantes: 'Constants',
+};
 
 const HOW_IT_WORKS: Readonly<Record<string, string>> = {
   mean: 'Suma los valores finitos y divide por n. Omite automáticamente nulos/NaN y muestra n + cantidad omitida.',
@@ -74,8 +84,12 @@ export function FormulaDictionaryModal({
   onClose,
   onInsert,
 }: FormulaDictionaryModalProps): React.JSX.Element | null {
+  const { lang, t } = useT();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<'Todas' | FormulaCategory>('Todas');
+
+  const categoryLabel = (cat: 'Todas' | FormulaCategory): string =>
+    lang === 'en' ? CATEGORY_LABELS_EN[cat] : cat;
 
   useEffect(() => {
     if (!open) return;
@@ -112,7 +126,7 @@ export function FormulaDictionaryModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Diccionario de fórmulas"
+      aria-label={t('math.dictTitle')}
       onPointerDown={(e) => {
         e.stopPropagation();
         if (e.target === e.currentTarget) onClose();
@@ -159,9 +173,9 @@ export function FormulaDictionaryModal({
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <BookOpen size={15} style={{ color: 'var(--accent)' }} />
             <div>
-              <div style={{ fontSize: 13.5, fontWeight: 600 }}>Diccionario de Fórmulas</div>
+              <div style={{ fontSize: 13.5, fontWeight: 600 }}>{t('math.dictTitle')}</div>
               <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                Clic en <strong>Insertar</strong> para agregar directo a «{nodeTitle}»
+                {t('math.dictSub')} «{nodeTitle}»
               </div>
             </div>
           </div>
@@ -207,7 +221,7 @@ export function FormulaDictionaryModal({
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar fórmula o concepto (ej. promedio, ols, derivada, integral, normal, zscore)…"
+              placeholder={t('math.dictSearch')}
               style={{
                 width: '100%',
                 boxSizing: 'border-box',
@@ -241,7 +255,7 @@ export function FormulaDictionaryModal({
                     cursor: 'pointer',
                   }}
                 >
-                  {cat}
+                  {categoryLabel(cat)}
                 </button>
               );
             })}
@@ -297,7 +311,7 @@ export function FormulaDictionaryModal({
                         color: 'var(--text-muted)',
                       }}
                     >
-                      {doc.category}
+                      {categoryLabel(doc.category)}
                     </span>
                   </div>
 
@@ -323,7 +337,7 @@ export function FormulaDictionaryModal({
                     }}
                   >
                     <Plus size={11} />
-                    Insertar
+                    {t('math.dictInsert')}
                   </button>
                 </div>
 
@@ -332,7 +346,7 @@ export function FormulaDictionaryModal({
                 </div>
 
                 <div style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-                  <strong style={{ color: 'var(--text-primary)', fontWeight: 500 }}>Cómo funciona:</strong> {how}
+                  <strong style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{t('math.dictHow')}</strong> {how}
                 </div>
 
                 <div
@@ -354,7 +368,7 @@ export function FormulaDictionaryModal({
 
           {filtered.length === 0 && (
             <div style={{ textAlign: 'center', padding: '24px 8px', color: 'var(--text-muted)', fontSize: 12 }}>
-              No se encontraron fórmulas para «{query}».
+              {t('math.dictEmpty')} «{query}».
             </div>
           )}
         </div>
@@ -374,11 +388,9 @@ export function FormulaDictionaryModal({
           }}
         >
           <span>
-            <strong>Tip:</strong> también puedes escribir directo y usar <kbd>Tab</kbd> para autocompletar.
+            <strong>Tip:</strong> {t('math.dictTip')}
           </span>
-          <span>
-            <strong>Fuera de v1:</strong> CAS simbólico, SQL y modelos ML.
-          </span>
+          <span>{t('math.dictScope')}</span>
         </div>
       </div>
     </div>,

@@ -4,6 +4,7 @@ import mermaid from 'mermaid';
 import { FileText } from 'lucide-react';
 import type { NoteColor, NoteNodeData, ThemeId } from '../../../domain/types';
 import { useBoardStore } from '../../../state/boardStore';
+import { useT } from '../../useT';
 import { NodeShell } from './NodeShell';
 
 export interface NoteNodeProps {
@@ -279,6 +280,7 @@ export function NoteNode({
 }: NoteNodeProps): React.JSX.Element {
   const updateNode = useBoardStore((s) => s.updateNode);
   const theme = useBoardStore((s) => s.doc.theme);
+  const { t } = useT();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(node.content);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -337,7 +339,7 @@ export function NoteNode({
       content: '$$\\int_a^b f(x)\\,dx$$',
     },
     {
-      label: '+ Tabla',
+      label: t('note.tableSnippet'),
       content:
         '<table style="width:100%;border-collapse:collapse;font-size:11.5px;margin:4px 0">\n<tr><th style="border-bottom:1px solid var(--border-strong);text-align:left;padding:3px 6px">Columna A</th><th style="border-bottom:1px solid var(--border-strong);text-align:left;padding:3px 6px">Columna B</th></tr>\n<tr><td style="padding:3px 6px">Dato 1</td><td style="padding:3px 6px">Dato 2</td></tr>\n</table>',
     },
@@ -464,7 +466,7 @@ export function NoteNode({
                   fontFamily: 'var(--font-sans)',
                 }}
               >
-                Listo (⌘↵)
+                {t('note.done')}
               </button>
             </div>
 
@@ -514,7 +516,7 @@ export function NoteNode({
           >
             {!node.content.trim() ? (
               <p style={{ margin: 0, color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                Clic para escribir en Markdown, HTML, Mermaid o $LaTeX$…
+                {t('note.placeholder')}
               </p>
             ) : (
               segments.map((seg, idx) =>

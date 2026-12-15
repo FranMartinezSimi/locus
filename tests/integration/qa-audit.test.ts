@@ -485,7 +485,7 @@ describe('QA Audit — Boundary & Failure Modes', () => {
     const json = serializeBoard(original);
     const restored = deserializeBoard(json);
 
-    expect(restored).toEqual(original);
+    expect(restored).toEqual({ schema: 'locus/1', ...original });
     expect(restored.theme).toBe('dark');
     expect(restored.nodes).toHaveLength(3);
     expect(restored.edges).toHaveLength(1);

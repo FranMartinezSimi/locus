@@ -19,9 +19,11 @@ import type {
   Point2D,
   ShapeKind,
 } from '../../domain/types';
+import type { TKey } from '../../core/i18n';
 import { getStrokeSvgPath, hitTestStroke, recognizeAutoShape } from '../../core/ink';
 import { isTauriDesktop, saveBoardToSqlite } from '../../core/persistence/desktopSqlite';
 import { useBoardStore, type NodeKind } from '../../state/boardStore';
+import { useT } from '../useT';
 import { NodeRenderer } from './nodes';
 
 const MINOR_GRID_PX = 32;
@@ -73,25 +75,25 @@ interface RenderedEdge {
 
 const CONTEXT_NODE_ITEMS: readonly {
   readonly kind: NodeKind;
-  readonly label: string;
+  readonly labelKey: TKey;
   readonly icon: typeof Table2;
 }[] = [
-  { kind: 'dataset', label: 'Datos', icon: Table2 },
-  { kind: 'transform', label: 'Transformar', icon: Filter },
-  { kind: 'math', label: 'Cálculo', icon: Sigma },
-  { kind: 'plot', label: 'Gráfico', icon: TrendingUp },
-  { kind: 'note', label: 'Nota', icon: FileText },
+  { kind: 'dataset', labelKey: 'node.dataset', icon: Table2 },
+  { kind: 'transform', labelKey: 'node.transform', icon: Filter },
+  { kind: 'math', labelKey: 'node.math', icon: Sigma },
+  { kind: 'plot', labelKey: 'node.plot', icon: TrendingUp },
+  { kind: 'note', labelKey: 'node.note', icon: FileText },
 ];
 
 const CONTEXT_SHAPE_ITEMS: readonly {
   readonly kind: ShapeKind;
-  readonly label: string;
+  readonly labelKey: TKey;
   readonly icon: typeof Square;
 }[] = [
-  { kind: 'rect', label: 'Rectángulo', icon: Square },
-  { kind: 'ellipse', label: 'Círculo', icon: Circle },
-  { kind: 'text', label: 'Texto libre', icon: Type },
-  { kind: 'zone', label: 'Zona / Marco', icon: Frame },
+  { kind: 'rect', labelKey: 'shape.rect', icon: Square },
+  { kind: 'ellipse', labelKey: 'shape.ellipse', icon: Circle },
+  { kind: 'text', labelKey: 'shape.text', icon: Type },
+  { kind: 'zone', labelKey: 'shape.zone', icon: Frame },
 ];
 
 function normalizePointerType(raw: string): 'mouse' | 'pen' | 'touch' {
@@ -359,6 +361,7 @@ function inferFormatFromFilename(filename: string): 'csv' | 'tsv' | 'json' {
 }
 
 export function Canvas() {
+  const { lang, t } = useT();
   const nodes = useBoardStore((s) => s.doc.nodes);
   const edges = useBoardStore((s) => s.doc.edges);
   const strokes = useBoardStore((s) => s.doc.strokes);
@@ -553,12 +556,12 @@ export function Canvas() {
       const worldY = Math.round((vh / 2 - cam.y) / cam.zoom - 100);
       createDatasetFromText(raw.trim(), detected.format, detected.title, worldX, worldY);
       setActiveTool('select');
-      showToast('Dataset pegado', 'info');
+      showToast(t('canvas.pastedDataset'), 'info');
     };
 
     window.addEventListener('paste', handlePaste);
     return () => window.removeEventListener('paste', handlePaste);
-  }, [createDatasetFromText, setActiveTool, showToast]);
+  }, [createDatasetFromText, setActiveTool, showToast, t]);
 
   // Global macOS keyboard shortcuts
   useEffect(() => {
@@ -596,7 +599,7 @@ export function Canvas() {
               setSaveStatus('error');
             }
           }
-          showToast('Guardado', 'info');
+          showToast(t('canvas.savedToast'), 'info');
         })();
         return;
       }
@@ -732,6 +735,7 @@ export function Canvas() {
     setCamera,
     setSaveStatus,
     showToast,
+    t,
     undo,
   ]);
 
@@ -1102,7 +1106,10 @@ export function Canvas() {
           Math.round(dropWorld.y - 80 + i * 28),
         );
       } catch {
-        showToast(`No se pudo cargar ${file.name}`, 'error');
+        showToast(
+          lang === 'en' ? `Could not load ${file.name}` : `No se pudo cargar ${file.name}`,
+          'error',
+        );
       }
     }
   };
@@ -1189,9 +1196,7 @@ export function Canvas() {
     >
       {isEmptyCanvas && (
         <div className="pv-empty-hint" aria-live="polite">
-          <span className="pv-empty-hint-text">
-            Doble clic para crear un nodo · Arrastra un CSV · ⌘V para pegar datos
-          </span>
+          <span className="pv-empty-hint-text">{t('canvas.emptyHint')}</span>
         </div>
       )}
 
@@ -1299,7 +1304,7 @@ export function Canvas() {
                       deleteEdge(edge.id);
                     }}
                   >
-                    <title>Eliminar conexión (⌫)</title>
+                    <title>{t('canvas.deleteEdge')} (⌫)</title>
                     <circle className="pv-edge-delete-bg" cx={0} cy={0} r={9} />
                     <text
                       className="pv-edge-delete-icon"
@@ -1414,7 +1419,7 @@ export function Canvas() {
           ref={contextMenuRef}
           className="pv-context-menu"
           role="menu"
-          aria-label="Crear nodo en el lienzo"
+          aria-label={t('canvas.contextTitle')}
           style={{ left: contextMenu.clientX, top: contextMenu.clientY }}
           onPointerDown={(e) => e.stopPropagation()}
         >
@@ -1433,7 +1438,7 @@ export function Canvas() {
                 }}
               >
                 <Icon size={14} style={{ color: 'var(--accent)', flexShrink: 0 }} />
-                <span>{item.label}</span>
+                <span>{t(item.labelKey)}</span>
               </button>
             );
           })}
@@ -1455,7 +1460,7 @@ export function Canvas() {
                 }}
               >
                 <Icon size={14} style={{ color: 'var(--accent)', flexShrink: 0 }} />
-                <span>{item.label}</span>
+                <span>{t(item.labelKey)}</span>
               </button>
             );
           })}
@@ -1464,7 +1469,11 @@ export function Canvas() {
 
       {isDraggingFile && (
         <div className="pv-drop-overlay">
-          <div className="pv-drop-badge">Suelta CSV, TSV o JSON para crear un nodo de Datos</div>
+          <div className="pv-drop-badge">
+            {lang === 'en'
+              ? 'Drop CSV, TSV or JSON to create a Dataset node'
+              : 'Suelta CSV, TSV o JSON para crear un nodo de Datos'}
+          </div>
         </div>
       )}
 

@@ -1,8 +1,8 @@
-# Locus
+# Locus `v0.2.0-alpha.1`
 
 > *El plano silencioso donde datos y matemáticas piensan juntos.*
 
-**Locus** es una aplicación de escritorio nativa para macOS (Tauri v2 + Rust + SQLite) pensada como un cuaderno de ingeniería infinito y sin ruido visual. Combina exploración de datos crudos, cálculo matemático vivo, gráficos vectoriales de publicación y dibujo a mano alzada en un mismo lienzo local.
+**Locus** es una aplicación de escritorio nativa para macOS (Tauri v2 + Rust + SQLite) y web local-first, bilingüe (**Español / English**), pensada como un cuaderno de ingeniería infinito y sin ruido visual. Combina exploración de datos crudos, cálculo matemático vivo, gráficos vectoriales de publicación y dibujo a mano alzada en un mismo lienzo local.
 
 ---
 
@@ -24,7 +24,7 @@ En la práctica diaria hay una brecha incómoda entre dos mundos:
 - **Gráficos vectoriales sin *chartjunk***: dispersión + regresión OLS con banda **IC 95% exacta ($t_{n-2}$)**, curvas con tangente/gradiente y área sombreada, densidad normal con cola de probabilidad, barras y boxplot — todos exportables en **SVG** y **PNG Retina**.
 - **Tinta Inteligente (mouse y tableta digitalizadora)**: captura nativa de presión y frecuencia vía `PointerEvent`, suavizado tipo pluma fuente, modo **Auto-forma** (corrige círculos, flechas y rectángulos hechos con mouse) y borrador trazo a trazo (`E`).
 - **Libertad de cuaderno de investigación**: zonas/marcos de trabajo detrás de los nodos (*Hipótesis*, *Experimento*, *Conclusiones*), formas conectables, texto libre sin caja y notas **post-it** de colores con soporte para **Markdown, HTML, KaTeX y diagramas Mermaid**.
-- **Estética silenciosa y persistencia real**: 3 temas de papel (*Blanco*, *Crema*, *Oscuro*), fondo configurable (*Cuadrícula fina*, *Puntos*, *Papel liso*), autoguardado nativo en **SQLite**, Undo/Redo unificado y respaldo portable en `.pizarra.json`.
+- **Estética silenciosa, multilenguaje y persistencia real**: interfaz en **Español e Inglés** (`⌘,`), 3 temas de papel (*Blanco*, *Crema*, *Oscuro*), fondo configurable (*Cuadrícula fina*, *Puntos*, *Papel liso*), autoguardado nativo en **SQLite**, Undo/Redo unificado y formato abierto portable **`.locus`** (`schema: "locus/1"`).
 
 ---
 
@@ -62,7 +62,7 @@ flowchart TB
 
     subgraph Native["Backend Nativo (Rust)"]
       SQLite["Persistencia Local (rusqlite · pizarra.db)"]
-      Export["Importar / Exportar (.pizarra.json · SVG · PNG)"]
+      Export["Importar / Exportar (.locus · SVG · PNG)"]
     end
   end
 

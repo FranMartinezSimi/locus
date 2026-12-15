@@ -1,7 +1,7 @@
 [package]
-name = "pizarra-viva"
-version = "0.1.0"
-description = "Pizarra Viva — Pizarra espacial minimalista de datos y matemáticas"
+name = "locus"
+version = "0.2.0-alpha.1"
+description = "Locus — El plano silencioso donde datos y matemáticas piensan juntos"
 authors = ["Francisco"]
 edition = "2021"
 

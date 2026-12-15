@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, Trash2 } from 'lucide-react';
 import type { BoardNode } from '../../../domain/types';
 import { useBoardStore } from '../../../state/boardStore';
+import { useT } from '../../useT';
 
 export interface NodeShellProps {
   readonly node: BoardNode;
@@ -60,6 +61,7 @@ export function NodeShell({
   const updateNode = useBoardStore((s) => s.updateNode);
   const deleteNode = useBoardStore((s) => s.deleteNode);
   const evalResult = useBoardStore((s) => s.evaluation.results[node.id]);
+  const { t } = useT();
 
   const [hovered, setHovered] = useState(false);
   const [editingTitle, setEditingTitle] = useState(false);
@@ -249,7 +251,7 @@ export function NodeShell({
         <div
           data-port="input"
           data-node-id={node.id}
-          title="Arrastra o suelta aquí para conectar entrada"
+          title={t('node.connectIn')}
           onPointerEnter={() => setPortHover('in')}
           onPointerLeave={() => setPortHover(null)}
           onPointerDown={(e) => {
@@ -296,7 +298,7 @@ export function NodeShell({
         <div
           data-port="output"
           data-node-id={node.id}
-          title="Arrastra o suelta aquí para conectar salida"
+          title={t('node.connectOut')}
           onPointerEnter={() => setPortHover('out')}
           onPointerLeave={() => setPortHover(null)}
           onPointerDown={(e) => {
@@ -432,8 +434,8 @@ export function NodeShell({
 
         <button
           type="button"
-          title="Eliminar nodo"
-          aria-label="Eliminar nodo"
+          title={t('node.delete')}
+          aria-label={t('node.delete')}
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation();

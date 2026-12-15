@@ -1,0 +1,366 @@
+import type { Language } from '../../domain/types';
+
+export const ES = {
+  // App & Brand
+  'app.tagline': 'El plano silencioso donde datos y matemáticas piensan juntos.',
+  'app.version': 'v0.2.0-alpha.1',
+
+  // TopBar tools & actions
+  'topbar.toggleInspector': 'Alternar inspector',
+  'topbar.titleAria': 'Título de la pizarra',
+  'topbar.saved': 'Guardado',
+  'topbar.saving': 'Guardando…',
+  'topbar.saveError': 'Error al guardar',
+  'topbar.tool.select': 'Seleccionar',
+  'topbar.tool.pen': 'Lápiz',
+  'topbar.tool.arrow': 'Flecha',
+  'topbar.tool.eraser': 'Borrador',
+  'topbar.shapes': 'Formas',
+  'topbar.addNode': 'Nodo',
+  'topbar.demos': 'Demos',
+  'topbar.blankBoard': 'Nueva pizarra en blanco',
+  'topbar.blankBoardSub': 'Empieza desde cero con números o datos',
+  'topbar.undo': 'Deshacer (⌘Z)',
+  'topbar.redo': 'Rehacer (⇧⌘Z)',
+  'topbar.fitView': 'Ajustar todo a la vista (⇧1)',
+  'topbar.import': 'Importar archivo .locus',
+  'topbar.export': 'Exportar archivo .locus',
+  'topbar.shortcuts': 'Atajos de teclado',
+  'topbar.settings': 'Configuración (⌘,)',
+  'topbar.theme.white': 'Papel Blanco',
+  'topbar.theme.cream': 'Papel Crema',
+  'topbar.theme.dark': 'Oscuro',
+  'topbar.importInvalid': 'Archivo .locus inválido',
+  'topbar.importReadError': 'No se pudo leer el archivo seleccionado',
+
+  // Node & Shape creation menus
+  'node.dataset': 'Datos',
+  'node.datasetSub': 'CSV, TSV o JSON con muestreo',
+  'node.transform': 'Transformar',
+  'node.transformSub': 'Filtrar, muestrear o agrupar',
+  'node.math': 'Cálculo',
+  'node.mathSub': 'Expresiones, sliders y OLS',
+  'node.plot': 'Gráfico',
+  'node.plotSub': 'Curva, dispersión o densidad',
+  'node.note': 'Nota',
+  'node.noteSub': 'Markdown, HTML, Mermaid y LaTeX',
+
+  'shape.rect': 'Rectángulo',
+  'shape.rectSub': 'Bloque / proceso conectable',
+  'shape.ellipse': 'Círculo',
+  'shape.ellipseSub': 'Estado / inicio / fin conectable',
+  'shape.diamond': 'Rombo',
+  'shape.diamondSub': 'Decisión / condición conectable',
+  'shape.pill': 'Cápsula',
+  'shape.pillSub': 'Etapa / conector redondeado',
+  'shape.cylinder': 'Base de datos',
+  'shape.cylinderSub': 'Almacén / fuente de datos',
+  'shape.text': 'Texto libre',
+  'shape.textSub': 'Etiqueta directa sobre el papel',
+  'shape.zone': 'Zona / Marco',
+  'shape.zoneSub': 'Agrupa ideas o experimentos detrás',
+
+  // Shortcuts popover
+  'shortcut.pan': 'Mover lienzo',
+  'shortcut.zoom': 'Zoom',
+  'shortcut.tools': 'Herramientas',
+  'shortcut.duplicate': 'Duplicar nodo',
+  'shortcut.paste': 'Pegar datos',
+  'shortcut.save': 'Guardar ahora',
+  'shortcut.fit': 'Ajustar todo',
+  'shortcut.undoRedo': 'Deshacer / Rehacer',
+  'shortcut.settings': 'Configuración',
+
+  // Inspector
+  'inspector.datasets': 'Datasets y muestras',
+  'inspector.addData': 'Datos',
+  'inspector.noDatasets': 'Sin datasets aún',
+  'inspector.liveVars': 'Variables vivas',
+  'inspector.noVars': 'Sin variables calculadas',
+  'inspector.nodes': 'Nodos en pizarra',
+  'inspector.noNodes': 'Lienzo vacío',
+  'inspector.rows': 'filas',
+
+  // InkBar
+  'ink.smooth': 'Tinta suave',
+  'ink.autoshape': 'Auto-forma',
+  'ink.highlighter': 'Resaltador',
+  'ink.eraser': 'Borrador',
+  'ink.clear': 'Limpiar',
+
+  // Canvas
+  'canvas.emptyHint': 'Doble clic para crear un nodo · Arrastra un CSV · ⌘V para pegar datos',
+  'canvas.pastedDataset': 'Dataset pegado',
+  'canvas.savedToast': 'Guardado',
+  'canvas.deleteEdge': 'Eliminar conexión',
+  'canvas.contextTitle': 'Crear aquí',
+
+  // Settings Modal
+  'settings.title': 'Configuración',
+  'settings.appearance': 'Apariencia',
+  'settings.language': 'Idioma',
+  'settings.theme': 'Tema de papel',
+  'settings.gridStyle': 'Fondo del lienzo',
+  'settings.grid.grid': 'Cuadrícula fina',
+  'settings.grid.dots': 'Puntos',
+  'settings.grid.none': 'Papel liso',
+  'settings.math': 'Matemática y Rigor',
+  'settings.decimals': 'Decimales por defecto',
+  'settings.confidence': 'Nivel de confianza OLS',
+  'settings.stdMode': 'Desviación estándar por defecto',
+  'settings.std.sample': 'Muestral (n−1)',
+  'settings.std.population': 'Poblacional (n)',
+  'settings.ink': 'Tinta y Tableta',
+  'settings.autoShapeDefault': 'Auto-forma activada por defecto',
+  'settings.storage': 'Locus y Almacenamiento',
+  'settings.storageSqlite': 'SQLite nativo (local)',
+  'settings.storageIdb': 'IndexedDB (navegador)',
+  'settings.exportBackup': 'Exportar respaldo (.locus)',
+
+  // Nodes common
+  'node.delete': 'Eliminar nodo',
+  'node.connectOut': 'Arrastra para conectar',
+  'node.connectIn': 'Conectar entrada',
+
+  // DatasetNode
+  'dataset.all': 'Todo',
+  'dataset.sample': 'Muestra',
+  'dataset.range': 'Rango',
+  'dataset.summary': 'Resumen',
+  'dataset.pasteEdit': 'Pegar / Editar',
+  'dataset.apply': 'Aplicar',
+  'dataset.cancel': 'Cancelar',
+  'dataset.quickRead': 'Lectura rápida de tus datos',
+  'dataset.nulls': 'nulos',
+
+  // TransformNode
+  'transform.filter': 'Filtrar',
+  'transform.sample': 'Muestra',
+  'transform.addColumn': 'Columna',
+  'transform.groupBy': 'Agrupar',
+  'transform.connectInput': 'Conecta un dataset o transformación para operar.',
+
+  // MathNode & Dictionary
+  'math.column': 'Columna:',
+  'math.pureMode': 'Sin dataset conectado (matemática pura)',
+  'math.preset.mean': '+ Promedio',
+  'math.preset.min': '+ Mínima',
+  'math.preset.max': '+ Máxima',
+  'math.preset.median': '+ Mediana',
+  'math.preset.std': '+ Desv. s',
+  'math.preset.zscore': '+ Z-Score',
+  'math.preset.ols': '+ Regresión',
+  'math.preset.deriv': '+ Derivada',
+  'math.preset.integral': '+ Integral',
+  'math.preset.normal': '+ Normal',
+  'math.dictTitle': 'Diccionario de Fórmulas',
+  'math.dictSub': 'Clic en Insertar para agregar directo a',
+  'math.dictSearch': 'Buscar fórmula o concepto (ej. promedio, ols, derivada, integral, normal)…',
+  'math.dictInsert': 'Insertar',
+  'math.dictHow': 'Cómo funciona:',
+  'math.dictEmpty': 'No se encontraron fórmulas para',
+  'math.dictTip': 'también puedes escribir directo y usar Tab para autocompletar.',
+  'math.dictScope': 'Fuera de v1: CAS simbólico, SQL y modelos ML.',
+  'math.helpTooltip': 'Diccionario y ayuda de fórmulas',
+
+  // PlotNode
+  'plot.curve': 'Curva',
+  'plot.scatter': 'Dispersión',
+  'plot.distribution': 'Distribución',
+  'plot.bar': 'Barras',
+  'plot.boxplot': 'Boxplot',
+  'plot.empty': 'Conecta un nodo de Datos o Cálculo para graficar.',
+
+  // NoteNode
+  'note.placeholder': 'Clic para escribir en Markdown, HTML, Mermaid o $LaTeX$…',
+  'note.done': 'Listo (⌘↵)',
+  'note.tableSnippet': '+ Tabla',
+} as const;
+
+export type TKey = keyof typeof ES;
+
+export const EN = {
+  // App & Brand
+  'app.tagline': 'The quiet plane where raw data and live math think together.',
+  'app.version': 'v0.2.0-alpha.1',
+
+  // TopBar tools & actions
+  'topbar.toggleInspector': 'Toggle inspector',
+  'topbar.titleAria': 'Board title',
+  'topbar.saved': 'Saved',
+  'topbar.saving': 'Saving…',
+  'topbar.saveError': 'Save error',
+  'topbar.tool.select': 'Select',
+  'topbar.tool.pen': 'Pen',
+  'topbar.tool.arrow': 'Arrow',
+  'topbar.tool.eraser': 'Eraser',
+  'topbar.shapes': 'Shapes',
+  'topbar.addNode': 'Node',
+  'topbar.demos': 'Demos',
+  'topbar.blankBoard': 'New blank board',
+  'topbar.blankBoardSub': 'Start from scratch with numbers or data',
+  'topbar.undo': 'Undo (⌘Z)',
+  'topbar.redo': 'Redo (⇧⌘Z)',
+  'topbar.fitView': 'Fit all to view (⇧1)',
+  'topbar.import': 'Import .locus file',
+  'topbar.export': 'Export .locus file',
+  'topbar.shortcuts': 'Keyboard shortcuts',
+  'topbar.settings': 'Settings (⌘,)',
+  'topbar.theme.white': 'White Paper',
+  'topbar.theme.cream': 'Warm Cream',
+  'topbar.theme.dark': 'Dark',
+  'topbar.importInvalid': 'Invalid .locus file',
+  'topbar.importReadError': 'Could not read the selected file',
+
+  // Node & Shape creation menus
+  'node.dataset': 'Dataset',
+  'node.datasetSub': 'CSV, TSV or JSON with sampling',
+  'node.transform': 'Transform',
+  'node.transformSub': 'Filter, sample or group rows',
+  'node.math': 'Math',
+  'node.mathSub': 'Expressions, sliders & OLS',
+  'node.plot': 'Plot',
+  'node.plotSub': 'Curve, scatter or density',
+  'node.note': 'Note',
+  'node.noteSub': 'Markdown, HTML, Mermaid & LaTeX',
+
+  'shape.rect': 'Rectangle',
+  'shape.rectSub': 'Connectable block / process',
+  'shape.ellipse': 'Circle',
+  'shape.ellipseSub': 'Connectable state / start / end',
+  'shape.diamond': 'Diamond',
+  'shape.diamondSub': 'Connectable decision / condition',
+  'shape.pill': 'Capsule',
+  'shape.pillSub': 'Rounded stage / pill',
+  'shape.cylinder': 'Database',
+  'shape.cylinderSub': 'Storage / data source',
+  'shape.text': 'Free text',
+  'shape.textSub': 'Borderless label directly on paper',
+  'shape.zone': 'Work Zone',
+  'shape.zoneSub': 'Group ideas or experiments behind cards',
+
+  // Shortcuts popover
+  'shortcut.pan': 'Pan canvas',
+  'shortcut.zoom': 'Zoom',
+  'shortcut.tools': 'Tools',
+  'shortcut.duplicate': 'Duplicate node',
+  'shortcut.paste': 'Paste data',
+  'shortcut.save': 'Save now',
+  'shortcut.fit': 'Fit all to view',
+  'shortcut.undoRedo': 'Undo / Redo',
+  'shortcut.settings': 'Settings',
+
+  // Inspector
+  'inspector.datasets': 'Datasets & samples',
+  'inspector.addData': 'Data',
+  'inspector.noDatasets': 'No datasets yet',
+  'inspector.liveVars': 'Live variables',
+  'inspector.noVars': 'No computed variables',
+  'inspector.nodes': 'Nodes on board',
+  'inspector.noNodes': 'Empty canvas',
+  'inspector.rows': 'rows',
+
+  // InkBar
+  'ink.smooth': 'Smooth ink',
+  'ink.autoshape': 'Auto-shape',
+  'ink.highlighter': 'Highlighter',
+  'ink.eraser': 'Eraser',
+  'ink.clear': 'Clear',
+
+  // Canvas
+  'canvas.emptyHint': 'Double-click to add a node · Drop a CSV · ⌘V to paste data',
+  'canvas.pastedDataset': 'Dataset pasted',
+  'canvas.savedToast': 'Saved',
+  'canvas.deleteEdge': 'Delete connection',
+  'canvas.contextTitle': 'Create here',
+
+  // Settings Modal
+  'settings.title': 'Settings',
+  'settings.appearance': 'Appearance',
+  'settings.language': 'Language',
+  'settings.theme': 'Paper theme',
+  'settings.gridStyle': 'Canvas background',
+  'settings.grid.grid': 'Fine grid',
+  'settings.grid.dots': 'Dots',
+  'settings.grid.none': 'Plain paper',
+  'settings.math': 'Math & Rigor',
+  'settings.decimals': 'Default decimals',
+  'settings.confidence': 'OLS confidence level',
+  'settings.stdMode': 'Default standard deviation',
+  'settings.std.sample': 'Sample (n−1)',
+  'settings.std.population': 'Population (n)',
+  'settings.ink': 'Ink & Tablet',
+  'settings.autoShapeDefault': 'Enable Auto-shape by default',
+  'settings.storage': 'Locus & Storage',
+  'settings.storageSqlite': 'Native SQLite (local)',
+  'settings.storageIdb': 'IndexedDB (browser)',
+  'settings.exportBackup': 'Export backup (.locus)',
+
+  // Nodes common
+  'node.delete': 'Delete node',
+  'node.connectOut': 'Drag to connect',
+  'node.connectIn': 'Connect input',
+
+  // DatasetNode
+  'dataset.all': 'All',
+  'dataset.sample': 'Sample',
+  'dataset.range': 'Range',
+  'dataset.summary': 'Summary',
+  'dataset.pasteEdit': 'Paste / Edit',
+  'dataset.apply': 'Apply',
+  'dataset.cancel': 'Cancel',
+  'dataset.quickRead': 'Quick data overview',
+  'dataset.nulls': 'nulls',
+
+  // TransformNode
+  'transform.filter': 'Filter',
+  'transform.sample': 'Sample',
+  'transform.addColumn': 'Column',
+  'transform.groupBy': 'Group by',
+  'transform.connectInput': 'Connect a dataset or transform to operate.',
+
+  // MathNode & Dictionary
+  'math.column': 'Column:',
+  'math.pureMode': 'No dataset connected (pure math mode)',
+  'math.preset.mean': '+ Mean',
+  'math.preset.min': '+ Min',
+  'math.preset.max': '+ Max',
+  'math.preset.median': '+ Median',
+  'math.preset.std': '+ Std (s)',
+  'math.preset.zscore': '+ Z-Score',
+  'math.preset.ols': '+ Regression',
+  'math.preset.deriv': '+ Derivative',
+  'math.preset.integral': '+ Integral',
+  'math.preset.normal': '+ Normal',
+  'math.dictTitle': 'Formula Dictionary',
+  'math.dictSub': 'Click Insert to add directly into',
+  'math.dictSearch': 'Search formula or concept (e.g. mean, ols, derivative, integral, normal)…',
+  'math.dictInsert': 'Insert',
+  'math.dictHow': 'How it works:',
+  'math.dictEmpty': 'No formulas matched',
+  'math.dictTip': 'you can also type directly and press Tab to autocomplete.',
+  'math.dictScope': 'Out of v1 scope: symbolic CAS, SQL, and ML models.',
+  'math.helpTooltip': 'Formula dictionary & help',
+
+  // PlotNode
+  'plot.curve': 'Curve',
+  'plot.scatter': 'Scatter',
+  'plot.distribution': 'Distribution',
+  'plot.bar': 'Bar',
+  'plot.boxplot': 'Boxplot',
+  'plot.empty': 'Connect a Dataset or Math node to plot.',
+
+  // NoteNode
+  'note.placeholder': 'Click to write Markdown, HTML, Mermaid or $LaTeX$…',
+  'note.done': 'Done (⌘↵)',
+  'note.tableSnippet': '+ Table',
+} as const satisfies Record<TKey, string>;
+
+export const DICTIONARIES: Readonly<Record<Language, Readonly<Record<TKey, string>>>> = {
+  es: ES,
+  en: EN,
+};
+
+export function translate(lang: Language, key: TKey): string {
+  return DICTIONARIES[lang][key] ?? ES[key];
+}

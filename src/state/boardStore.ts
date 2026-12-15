@@ -291,6 +291,7 @@ function createInitialDocument(): BoardDocument {
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
+  language: 'es',
   gridStyle: 'grid',
   decimals: 3,
   confidenceLevel: 95,
@@ -305,6 +306,7 @@ function loadPersistedSettings(): AppSettings {
     if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw) as Partial<AppSettings>;
     return {
+      language: parsed.language === 'es' || parsed.language === 'en' ? parsed.language : DEFAULT_SETTINGS.language,
       gridStyle:
         parsed.gridStyle === 'grid' || parsed.gridStyle === 'dots' || parsed.gridStyle === 'none'
           ? parsed.gridStyle

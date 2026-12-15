@@ -1,6 +1,7 @@
 import { Plus } from 'lucide-react';
 import type { BoardNode, DatasetNodeData, TransformNodeData } from '../../domain/types';
 import { useBoardStore } from '../../state/boardStore';
+import { useT } from '../useT';
 
 const KIND_DOT_COLORS: Readonly<Record<BoardNode['type'], string>> = {
   dataset: '#2563EB',
@@ -20,6 +21,7 @@ function getViewportSize(inspectorOpen: boolean): { width: number; height: numbe
 }
 
 export function Inspector() {
+  const { t } = useT();
   const inspectorOpen = useBoardStore((s) => s.inspectorOpen);
   const nodes = useBoardStore((s) => s.doc.nodes);
   const edges = useBoardStore((s) => s.doc.edges);
@@ -55,25 +57,27 @@ export function Inspector() {
     focusNode(created.id, width, height);
   };
 
+  const rowsUnit = t('inspector.rows');
+
   return (
-    <aside className="pv-inspector" aria-label="Inspector de pizarra">
-      {/* 1. DATASETS Y MUESTRAS */}
+    <aside className="pv-inspector" aria-label={t('topbar.toggleInspector')}>
+      {/* 1. DATASETS & SAMPLES */}
       <section className="pv-inspector-section">
         <div className="pv-inspector-header">
-          <span className="pv-inspector-label">Datasets y muestras</span>
+          <span className="pv-inspector-label">{t('inspector.datasets')}</span>
           <button
             type="button"
             className="pv-inspector-add-btn"
             onClick={handleQuickAddDataset}
-            title="Agregar nodo de Datos"
+            title={t('node.dataset')}
           >
             <Plus size={11} />
-            <span>Datos</span>
+            <span>{t('inspector.addData')}</span>
           </button>
         </div>
 
         {datasets.length === 0 ? (
-          <div className="pv-inspector-empty">Sin datasets aún</div>
+          <div className="pv-inspector-empty">{t('inspector.noDatasets')}</div>
         ) : (
           <div className="pv-inspector-list">
             {datasets.map((ds) => {
@@ -82,17 +86,17 @@ export function Inspector() {
               const totalRows = evalRes?.fullTable?.rowCount;
               const rowLabel =
                 sampledRows !== undefined && totalRows !== undefined && sampledRows !== totalRows
-                  ? `${sampledRows}/${totalRows}`
+                  ? `${sampledRows}/${totalRows} ${rowsUnit}`
                   : sampledRows !== undefined
-                    ? `${sampledRows}`
+                    ? `${sampledRows} ${rowsUnit}`
                     : '—';
 
               const childTransforms: TransformNodeData[] = [];
               for (const edge of edges) {
                 if (edge.source === ds.id) {
-                  const t = transformsById.get(edge.target);
-                  if (t) {
-                    childTransforms.push(t);
+                  const tr = transformsById.get(edge.target);
+                  if (tr) {
+                    childTransforms.push(tr);
                   }
                 }
               }
@@ -128,7 +132,9 @@ export function Inspector() {
                           <span className="pv-inspector-item-name">↳ {tr.title}</span>
                         </span>
                         {trRows !== undefined && (
-                          <span className="pv-inspector-badge">{trRows}</span>
+                          <span className="pv-inspector-badge">
+                            {trRows} {rowsUnit}
+                          </span>
                         )}
                       </button>
                     );
@@ -140,14 +146,14 @@ export function Inspector() {
         )}
       </section>
 
-      {/* 2. VARIABLES VIVAS */}
+      {/* 2. LIVE VARIABLES */}
       <section className="pv-inspector-section">
         <div className="pv-inspector-header">
-          <span className="pv-inspector-label">Variables vivas</span>
+          <span className="pv-inspector-label">{t('inspector.liveVars')}</span>
         </div>
 
         {evaluation.liveVariables.length === 0 ? (
-          <div className="pv-inspector-empty">Sin variables evaluadas</div>
+          <div className="pv-inspector-empty">{t('inspector.noVars')}</div>
         ) : (
           <div className="pv-var-list">
             {evaluation.liveVariables.map((entry) => (
@@ -166,15 +172,15 @@ export function Inspector() {
         )}
       </section>
 
-      {/* 3. NODOS EN PIZARRA */}
+      {/* 3. NODES ON BOARD */}
       <section className="pv-inspector-section">
         <div className="pv-inspector-header">
-          <span className="pv-inspector-label">Nodos en pizarra</span>
+          <span className="pv-inspector-label">{t('inspector.nodes')}</span>
           <span className="pv-inspector-badge">{nodes.length}</span>
         </div>
 
         {nodes.length === 0 ? (
-          <div className="pv-inspector-empty">Lienzo vacío</div>
+          <div className="pv-inspector-empty">{t('inspector.noNodes')}</div>
         ) : (
           <div className="pv-inspector-list">
             {nodes.map((node) => (

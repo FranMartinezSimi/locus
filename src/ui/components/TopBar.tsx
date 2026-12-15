@@ -28,70 +28,76 @@ import {
   Undo2,
   Upload,
 } from 'lucide-react';
+import type { TKey } from '../../core/i18n';
 import type { ShapeKind, ThemeId, ToolMode } from '../../domain/types';
 import { DEMO_BOARDS } from '../../core/persistence';
 import { isTauriDesktop } from '../../core/persistence/desktopSqlite';
 import { useBoardStore, type NodeKind } from '../../state/boardStore';
+import { useT } from '../useT';
 
 const TOOLS: readonly {
   readonly id: ToolMode;
-  readonly label: string;
+  readonly labelKey: TKey;
   readonly shortcut: string;
   readonly icon: typeof MousePointer2;
 }[] = [
-  { id: 'select', label: 'Seleccionar', shortcut: 'V', icon: MousePointer2 },
-  { id: 'pen', label: 'Lápiz', shortcut: 'P', icon: PenTool },
-  { id: 'arrow', label: 'Flecha', shortcut: 'A', icon: ArrowUpRight },
+  { id: 'select', labelKey: 'topbar.tool.select', shortcut: 'V', icon: MousePointer2 },
+  { id: 'pen', labelKey: 'topbar.tool.pen', shortcut: 'P', icon: PenTool },
+  { id: 'arrow', labelKey: 'topbar.tool.arrow', shortcut: 'A', icon: ArrowUpRight },
 ];
 
 const NODE_OPTIONS: readonly {
   readonly kind: NodeKind;
-  readonly label: string;
-  readonly subtitle: string;
+  readonly labelKey: TKey;
+  readonly subtitleKey: TKey;
   readonly icon: typeof Table2;
 }[] = [
-  { kind: 'dataset', label: 'Datos', subtitle: 'CSV, TSV o JSON con muestreo', icon: Table2 },
-  { kind: 'transform', label: 'Transformar', subtitle: 'Filtrar, muestrear o agrupar', icon: Filter },
-  { kind: 'math', label: 'Cálculo', subtitle: 'Expresiones, sliders y OLS', icon: Sigma },
-  { kind: 'plot', label: 'Gráfico', subtitle: 'Curva, dispersión o densidad', icon: TrendingUp },
-  { kind: 'note', label: 'Nota', subtitle: 'Markdown, HTML, Mermaid y LaTeX', icon: FileText },
+  { kind: 'dataset', labelKey: 'node.dataset', subtitleKey: 'node.datasetSub', icon: Table2 },
+  { kind: 'transform', labelKey: 'node.transform', subtitleKey: 'node.transformSub', icon: Filter },
+  { kind: 'math', labelKey: 'node.math', subtitleKey: 'node.mathSub', icon: Sigma },
+  { kind: 'plot', labelKey: 'node.plot', subtitleKey: 'node.plotSub', icon: TrendingUp },
+  { kind: 'note', labelKey: 'node.note', subtitleKey: 'node.noteSub', icon: FileText },
 ];
 
 const SHAPE_OPTIONS: readonly {
   readonly kind: ShapeKind;
-  readonly label: string;
-  readonly subtitle: string;
+  readonly labelKey: TKey;
+  readonly subtitleKey: TKey;
   readonly icon: typeof Square;
 }[] = [
-  { kind: 'rect', label: 'Rectángulo', subtitle: 'Bloque / proceso conectable', icon: Square },
-  { kind: 'ellipse', label: 'Círculo', subtitle: 'Estado / inicio / fin conectable', icon: Circle },
-  { kind: 'diamond', label: 'Rombo', subtitle: 'Decisión / condición conectable', icon: Diamond },
-  { kind: 'pill', label: 'Cápsula', subtitle: 'Etapa o terminal redondeada', icon: RectangleHorizontal },
-  { kind: 'cylinder', label: 'Base de datos', subtitle: 'Almacén de datos o SQLite', icon: Database },
-  { kind: 'text', label: 'Texto libre', subtitle: 'Etiqueta o anotación directa', icon: Type },
-  { kind: 'zone', label: 'Zona / Marco', subtitle: 'Agrupa ideas o experimentos detrás', icon: Frame },
+  { kind: 'rect', labelKey: 'shape.rect', subtitleKey: 'shape.rectSub', icon: Square },
+  { kind: 'ellipse', labelKey: 'shape.ellipse', subtitleKey: 'shape.ellipseSub', icon: Circle },
+  { kind: 'diamond', labelKey: 'shape.diamond', subtitleKey: 'shape.diamondSub', icon: Diamond },
+  { kind: 'pill', labelKey: 'shape.pill', subtitleKey: 'shape.pillSub', icon: RectangleHorizontal },
+  { kind: 'cylinder', labelKey: 'shape.cylinder', subtitleKey: 'shape.cylinderSub', icon: Database },
+  { kind: 'text', labelKey: 'shape.text', subtitleKey: 'shape.textSub', icon: Type },
+  { kind: 'zone', labelKey: 'shape.zone', subtitleKey: 'shape.zoneSub', icon: Frame },
 ];
 
 const THEME_OPTIONS: readonly {
   readonly id: ThemeId;
-  readonly label: string;
+  readonly labelKey: TKey;
   readonly swatch: string;
 }[] = [
-  { id: 'white', label: 'Papel Blanco', swatch: '#FFFFFF' },
-  { id: 'cream', label: 'Papel Crema', swatch: '#F5EEDB' },
-  { id: 'dark', label: 'Oscuro', swatch: '#1F2229' },
+  { id: 'white', labelKey: 'topbar.theme.white', swatch: '#FFFFFF' },
+  { id: 'cream', labelKey: 'topbar.theme.cream', swatch: '#F5EEDB' },
+  { id: 'dark', labelKey: 'topbar.theme.dark', swatch: '#1F2229' },
 ];
 
-const KEYBOARD_SHORTCUTS: readonly { readonly label: string; readonly keys: string }[] = [
-  { label: 'Mover lienzo', keys: 'Space + arrastre' },
-  { label: 'Zoom en cursor', keys: '⌘ + rueda' },
-  { label: 'Herramientas', keys: 'V / P / A / E' },
-  { label: 'Duplicar nodo', keys: '⌘D' },
-  { label: 'Pegar datos', keys: '⌘V' },
-  { label: 'Guardar pizarra', keys: '⌘S' },
-  { label: 'Ajustar todo', keys: '⇧1' },
-  { label: 'Deshacer / Rehacer', keys: '⌘Z / ⇧⌘Z' },
-  { label: 'Configuración', keys: '⌘,' },
+const KEYBOARD_SHORTCUTS: readonly {
+  readonly labelKey: TKey;
+  readonly keysEs: string;
+  readonly keysEn: string;
+}[] = [
+  { labelKey: 'shortcut.pan', keysEs: 'Space + arrastre', keysEn: 'Space + drag' },
+  { labelKey: 'shortcut.zoom', keysEs: '⌘ + rueda', keysEn: '⌘ + scroll' },
+  { labelKey: 'shortcut.tools', keysEs: 'V / P / A / E', keysEn: 'V / P / A / E' },
+  { labelKey: 'shortcut.duplicate', keysEs: '⌘D', keysEn: '⌘D' },
+  { labelKey: 'shortcut.paste', keysEs: '⌘V', keysEn: '⌘V' },
+  { labelKey: 'shortcut.save', keysEs: '⌘S', keysEn: '⌘S' },
+  { labelKey: 'shortcut.fit', keysEs: '⇧1', keysEn: '⇧1' },
+  { labelKey: 'shortcut.undoRedo', keysEs: '⌘Z / ⇧⌘Z', keysEn: '⌘Z / ⇧⌘Z' },
+  { labelKey: 'shortcut.settings', keysEs: '⌘,', keysEn: '⌘,' },
 ];
 
 export interface TopBarProps {
@@ -103,13 +109,14 @@ function sanitizeFilename(title: string): string {
   const cleaned = title
     .trim()
     .toLowerCase()
-    .replace(/\.pizarra(\.json)?$/i, '')
+    .replace(/(\.locus|\.pizarra(\.json)?)$/i, '')
     .replace(/[^a-z0-9-_]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  return `${cleaned.length > 0 ? cleaned : 'pizarra'}.pizarra.json`;
+  return `${cleaned.length > 0 ? cleaned : 'locus'}.locus`;
 }
 
 export function TopBar({ settingsOpen = false, onOpenSettings }: TopBarProps) {
+  const { lang, t } = useT();
   const title = useBoardStore((s) => s.doc.title);
   const theme = useBoardStore((s) => s.doc.theme);
   const activeTool = useBoardStore((s) => s.activeTool);
@@ -211,10 +218,10 @@ export function TopBar({ settingsOpen = false, onOpenSettings }: TopBarProps) {
       const text = await file.text();
       const res = importDocument(text);
       if (!res.ok) {
-        setImportError(res.error ?? 'Archivo .pizarra.json inválido');
+        setImportError(res.error ?? t('topbar.importInvalid'));
       }
     } catch {
-      setImportError('No se pudo leer el archivo seleccionado');
+      setImportError(t('topbar.importReadError'));
     }
   };
 
@@ -235,8 +242,8 @@ export function TopBar({ settingsOpen = false, onOpenSettings }: TopBarProps) {
           type="button"
           className={`pv-icon-btn is-square${inspectorOpen ? ' is-active' : ''}`}
           onClick={toggleInspector}
-          title={inspectorOpen ? 'Ocultar inspector' : 'Mostrar inspector'}
-          aria-label="Alternar inspector"
+          title={t('topbar.toggleInspector')}
+          aria-label={t('topbar.toggleInspector')}
         >
           <PanelLeft size={15} />
         </button>
@@ -251,41 +258,48 @@ export function TopBar({ settingsOpen = false, onOpenSettings }: TopBarProps) {
               e.currentTarget.blur();
             }
           }}
-          aria-label="Título de la pizarra"
+          aria-label={t('topbar.titleAria')}
           spellCheck={false}
         />
 
         <span
           className={`pv-save-status${saveStatus === 'error' ? ' is-error' : saveStatus === 'saving' ? ' is-saving' : ''}`}
           aria-live="polite"
-          title="Estado de guardado automático"
+          title={
+            saveStatus === 'saving'
+              ? t('topbar.saving')
+              : saveStatus === 'error'
+                ? t('topbar.saveError')
+                : t('topbar.saved')
+          }
         >
           <span className="pv-save-dot" aria-hidden="true" />
           <span>
             {saveStatus === 'saving'
-              ? 'Guardando…'
+              ? t('topbar.saving')
               : saveStatus === 'error'
-                ? 'Error'
-                : 'Guardado'}
+                ? t('topbar.saveError')
+                : t('topbar.saved')}
           </span>
         </span>
       </div>
 
       {/* Center: Segmented tools + Shapes + Add Node menu */}
       <div className="pv-topbar-center">
-        <div className="pv-segmented" role="group" aria-label="Herramientas">
+        <div className="pv-segmented" role="group" aria-label={t('shortcut.tools')}>
           {TOOLS.map((tool) => {
             const Icon = tool.icon;
+            const label = t(tool.labelKey);
             return (
               <button
                 key={tool.id}
                 type="button"
                 className={`pv-seg-btn${activeTool === tool.id ? ' is-active' : ''}`}
                 onClick={() => setActiveTool(tool.id)}
-                title={`${tool.label} (${tool.shortcut})`}
+                title={`${label} (${tool.shortcut})`}
               >
                 <Icon size={13} />
-                <span>{tool.label}</span>
+                <span>{label}</span>
               </button>
             );
           })}
@@ -296,11 +310,11 @@ export function TopBar({ settingsOpen = false, onOpenSettings }: TopBarProps) {
             type="button"
             className={`pv-icon-btn${openMenu === 'shapes' ? ' is-active' : ''}`}
             onClick={() => setOpenMenu((m) => (m === 'shapes' ? null : 'shapes'))}
-            title="Agregar forma conectable"
+            title={t('topbar.shapes')}
             aria-expanded={openMenu === 'shapes'}
           >
             <Shapes size={14} />
-            <span>Formas</span>
+            <span>{t('topbar.shapes')}</span>
           </button>
 
           {openMenu === 'shapes' && (
@@ -328,8 +342,8 @@ export function TopBar({ settingsOpen = false, onOpenSettings }: TopBarProps) {
                   >
                     <Icon size={15} style={{ marginTop: 2, color: 'var(--accent)', flexShrink: 0 }} />
                     <div>
-                      <div className="pv-menu-item-title">{opt.label}</div>
-                      <div className="pv-menu-item-sub">{opt.subtitle}</div>
+                      <div className="pv-menu-item-title">{t(opt.labelKey)}</div>
+                      <div className="pv-menu-item-sub">{t(opt.subtitleKey)}</div>
                     </div>
                   </button>
                 );
@@ -346,7 +360,7 @@ export function TopBar({ settingsOpen = false, onOpenSettings }: TopBarProps) {
             aria-expanded={openMenu === 'node'}
           >
             <Plus size={14} />
-            <span>Nodo</span>
+            <span>{t('topbar.addNode')}</span>
           </button>
 
           {openMenu === 'node' && (
@@ -363,8 +377,8 @@ export function TopBar({ settingsOpen = false, onOpenSettings }: TopBarProps) {
                   >
                     <Icon size={15} style={{ marginTop: 2, color: 'var(--accent)', flexShrink: 0 }} />
                     <div>
-                      <div className="pv-menu-item-title">{opt.label}</div>
-                      <div className="pv-menu-item-sub">{opt.subtitle}</div>
+                      <div className="pv-menu-item-title">{t(opt.labelKey)}</div>
+                      <div className="pv-menu-item-sub">{t(opt.subtitleKey)}</div>
                     </div>
                   </button>
                 );
@@ -384,7 +398,7 @@ export function TopBar({ settingsOpen = false, onOpenSettings }: TopBarProps) {
             aria-expanded={openMenu === 'demos'}
           >
             <Layers size={13} />
-            <span>Demos</span>
+            <span>{t('topbar.demos')}</span>
             <ChevronDown size={12} />
           </button>
 
@@ -406,8 +420,8 @@ export function TopBar({ settingsOpen = false, onOpenSettings }: TopBarProps) {
                       style={{ marginTop: 2, color: 'var(--accent)', flexShrink: 0 }}
                     />
                     <div>
-                      <div className="pv-menu-item-title">Nueva pizarra en blanco</div>
-                      <div className="pv-menu-item-sub">{blankDemo.subtitle}</div>
+                      <div className="pv-menu-item-title">{t('topbar.blankBoard')}</div>
+                      <div className="pv-menu-item-sub">{t('topbar.blankBoardSub')}</div>
                     </div>
                   </button>
                   <div className="pv-menu-divider" role="separator" />
@@ -442,8 +456,8 @@ export function TopBar({ settingsOpen = false, onOpenSettings }: TopBarProps) {
           className="pv-icon-btn is-square"
           disabled={pastLen === 0}
           onClick={undo}
-          title="Deshacer (⌘Z)"
-          aria-label="Deshacer"
+          title={t('topbar.undo')}
+          aria-label={t('topbar.undo')}
         >
           <Undo2 size={14} />
         </button>
@@ -453,8 +467,8 @@ export function TopBar({ settingsOpen = false, onOpenSettings }: TopBarProps) {
           className="pv-icon-btn is-square"
           disabled={futureLen === 0}
           onClick={redo}
-          title="Rehacer (⇧⌘Z)"
-          aria-label="Rehacer"
+          title={t('topbar.redo')}
+          aria-label={t('topbar.redo')}
         >
           <Redo2 size={14} />
         </button>
@@ -463,7 +477,7 @@ export function TopBar({ settingsOpen = false, onOpenSettings }: TopBarProps) {
           type="button"
           className="pv-zoom-pill"
           onClick={handleFitToView}
-          title="Ajustar todo a la vista (⇧1)"
+          title={t('topbar.fitView')}
         >
           {zoomPercent}%
         </button>
@@ -473,7 +487,7 @@ export function TopBar({ settingsOpen = false, onOpenSettings }: TopBarProps) {
         <input
           ref={fileInputRef}
           type="file"
-          accept=".json,.pizarra.json,application/json"
+          accept=".locus,.json,.pizarra.json,application/json"
           style={{ display: 'none' }}
           onChange={(e) => void handleImportFile(e)}
         />
@@ -482,8 +496,8 @@ export function TopBar({ settingsOpen = false, onOpenSettings }: TopBarProps) {
           type="button"
           className="pv-icon-btn is-square"
           onClick={() => fileInputRef.current?.click()}
-          title="Importar .pizarra.json"
-          aria-label="Importar"
+          title={t('topbar.import')}
+          aria-label={t('topbar.import')}
         >
           <Upload size={14} />
         </button>
@@ -492,8 +506,8 @@ export function TopBar({ settingsOpen = false, onOpenSettings }: TopBarProps) {
           type="button"
           className="pv-icon-btn is-square"
           onClick={handleExport}
-          title="Exportar .pizarra.json"
-          aria-label="Exportar"
+          title={t('topbar.export')}
+          aria-label={t('topbar.export')}
         >
           <Download size={14} />
         </button>
@@ -503,20 +517,24 @@ export function TopBar({ settingsOpen = false, onOpenSettings }: TopBarProps) {
             type="button"
             className={`pv-icon-btn is-square${openMenu === 'shortcuts' ? ' is-active' : ''}`}
             onClick={() => setOpenMenu((m) => (m === 'shortcuts' ? null : 'shortcuts'))}
-            title="Atajos de teclado"
-            aria-label="Atajos de teclado"
+            title={t('topbar.shortcuts')}
+            aria-label={t('topbar.shortcuts')}
             aria-expanded={openMenu === 'shortcuts'}
           >
             <HelpCircle size={14} />
           </button>
 
           {openMenu === 'shortcuts' && (
-            <div className="pv-popover align-right pv-shortcuts-popover" role="dialog" aria-label="Atajos de teclado">
-              <div className="pv-shortcuts-title">Atajos de teclado</div>
+            <div
+              className="pv-popover align-right pv-shortcuts-popover"
+              role="dialog"
+              aria-label={t('topbar.shortcuts')}
+            >
+              <div className="pv-shortcuts-title">{t('topbar.shortcuts')}</div>
               {KEYBOARD_SHORTCUTS.map((sc) => (
-                <div key={sc.label} className="pv-shortcut-row">
-                  <span>{sc.label}</span>
-                  <kbd className="pv-kbd">{sc.keys}</kbd>
+                <div key={sc.labelKey} className="pv-shortcut-row">
+                  <span>{t(sc.labelKey)}</span>
+                  <kbd className="pv-kbd">{lang === 'en' ? sc.keysEn : sc.keysEs}</kbd>
                 </div>
               ))}
             </div>
@@ -530,26 +548,29 @@ export function TopBar({ settingsOpen = false, onOpenSettings }: TopBarProps) {
             setOpenMenu(null);
             onOpenSettings?.();
           }}
-          title="Configuración (⌘,)"
-          aria-label="Configuración"
+          title={t('topbar.settings')}
+          aria-label={t('topbar.settings')}
         >
           <Settings size={14} />
         </button>
 
         <span className="pv-divider-v" aria-hidden="true" />
 
-        <div className="pv-theme-dots" role="group" aria-label="Tema de papel">
-          {THEME_OPTIONS.map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              className={`pv-theme-dot${theme === opt.id ? ' is-active' : ''}`}
-              style={{ backgroundColor: opt.swatch }}
-              title={opt.label}
-              aria-label={opt.label}
-              onClick={() => setTheme(opt.id)}
-            />
-          ))}
+        <div className="pv-theme-dots" role="group" aria-label={t('settings.theme')}>
+          {THEME_OPTIONS.map((opt) => {
+            const label = t(opt.labelKey);
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                className={`pv-theme-dot${theme === opt.id ? ' is-active' : ''}`}
+                style={{ backgroundColor: opt.swatch }}
+                title={label}
+                aria-label={label}
+                onClick={() => setTheme(opt.id)}
+              />
+            );
+          })}
         </div>
       </div>
 

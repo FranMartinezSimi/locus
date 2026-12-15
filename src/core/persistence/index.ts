@@ -1,6 +1,7 @@
 export {
   CURRENT_DOC_KEY,
   DB_NAME,
+  LOCUS_FILE_EXT,
   STORE_NAME,
   deserializeBoard,
   loadBoardFromIndexedDB,
