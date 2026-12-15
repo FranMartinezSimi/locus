@@ -9,8 +9,17 @@
 [![Licencia: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](./LICENSE)
 [![Estado: Alpha](https://img.shields.io/badge/release-v0.2.0--alpha.1-orange.svg)](#)
 [![Plataforma: macOS y Web](https://img.shields.io/badge/platform-macOS%20%7C%20Web-lightgrey.svg)](#)
+[![Demo Web en Vivo](https://img.shields.io/badge/demo-web%20en%20vivo-2563EB.svg)](https://franmartinezsimi.github.io/locus/)
 
 **Locus** es una aplicación de escritorio nativa para macOS (Tauri v2 + Rust + SQLite) y web *local-first*, bilingüe (**Español / English**), pensada como un cuaderno de ingeniería infinito y sin ruido visual. Combina exploración de datos crudos, cálculo matemático vivo, gráficos vectoriales de publicación y dibujo a mano alzada en un mismo lienzo local.
+
+<p align="center">
+  <img src="./docs/screenshots/locus-canvas.png" alt="Lienzo de Locus en macOS con dataset, cálculos en KaTeX, gráfico OLS y Tinta Inteligente" width="100%" />
+</p>
+
+<p align="center">
+  <img src="./docs/screenshots/locus-formula-dictionary.png" alt="Diccionario de Fórmulas flotante integrado en Locus" width="100%" />
+</p>
 
 ---
 

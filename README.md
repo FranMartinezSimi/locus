@@ -9,8 +9,17 @@
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](./LICENSE)
 [![Status: Alpha](https://img.shields.io/badge/release-v0.2.0--alpha.1-orange.svg)](#)
 [![Platform: macOS & Web](https://img.shields.io/badge/platform-macOS%20%7C%20Web-lightgrey.svg)](#)
+[![Live Web Demo](https://img.shields.io/badge/demo-live%20web-2563EB.svg)](https://franmartinezsimi.github.io/locus/)
 
 **Locus** is a local-first macOS desktop (Tauri v2 + Rust + SQLite) and web application designed as an infinite, distraction-free engineering notebook. It combines raw data exploration, live mathematical computing, publication-grade vector plots, and freehand ink on a single spatial canvas—bilingual (**English / Español**) out of the box.
+
+<p align="center">
+  <img src="./docs/screenshots/locus-canvas.png" alt="Locus macOS desktop canvas with dataset, live KaTeX calculations, OLS regression plot, and Smart Ink" width="100%" />
+</p>
+
+<p align="center">
+  <img src="./docs/screenshots/locus-formula-dictionary.png" alt="Locus built-in searchable Formula Dictionary modal" width="100%" />
+</p>
 
 ---
 
